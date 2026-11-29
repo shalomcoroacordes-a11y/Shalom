@@ -69,3 +69,10 @@ assert.match(usersScreen,/Respaldo del administrador web/);
 
 for(const name of ["HomeScreen","CatalogScreen","EditorScreen","PendingScreen","UsersScreen"])assert.match(app,new RegExp("require\\(\\\"./src/screens/"+name+"\\\"\\)"));
 assert.match(app,/api\.remove\(type,record\.id\|\|record\.content_key,owner\)/);
+
+// Both Admin previews must use the very same proportional reader, not a column-only renderer.
+const scorePreview=fs.readFileSync("src/components/ScorePreview.js","utf8");
+assert.match(editorScreen,/h\(ScorePreview,\{value:form\.lyrics,embedded:true\}\)/);
+assert.match(lyrics,/h\(ScorePreview,\{value:content,font\}\)/);
+assert.match(scorePreview,/scoreHtml\(parseSong\(value,0,true\),font,\{scrollDocument:true\},scoreAssets\)/);
+assert.doesNotMatch(editorScreen,/renderLines\(/);
