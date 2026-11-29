@@ -127,7 +127,33 @@ function createChordParser() {
     pieces.splice(at,stacked?3:1,upper?upper+separator+lower:lower);
     return pieces.join("");
   }
-  return Object.freeze({parseRows,isChordRow,moveChord});
+  // Display row indices are mapped back to the canonical source line. A stacked
+// pair consumes two source lines; section markers and blanks consume one.
+function sourceRows(value){
+ const lines=String(value??"").replace(/\r\n?/g,"\n").replaceAll("\t","    ").split("\n");
+ let line=0;
+ return parseRows(value,chord=>chord,true).map(row=>{
+  const index=line;line+=row.kind==="chords"&&isChordRow(lines[index])?2:1;
+  return {row,sourceLine:index};
+ });
+}
+function applyPosition(value,message){
+ if(!message||message.type!=="chord-position"||![message.row,message.anchor,message.position].every(Number.isSafeInteger)||message.row<0||message.anchor<0||message.position<0)throw Error("Selección de acorde inválida.");
+ const entry=sourceRows(value)[message.row];
+ if(!entry||entry.row.kind!=="chords"||!entry.row.anchors[message.anchor])throw Error("Selecciona un acorde de la letra.");
+ return moveChord(value,entry.sourceLine,message.anchor,message.position);
+}
+// Describe the exact stored character boundary, independently of screen pixels.
+function describePosition(value,message){
+ const row=sourceRows(value)[message.row]?.row;
+ if(row?.kind!=="chords"||!Number.isSafeInteger(message.position)||message.position<0)throw Error("Posición inválida");
+ const lyric=row.lyricLine,p=message.position;
+ if(p>=lyric.length)return p===lyric.length?"Final de la frase":"Posición libre · "+(p-lyric.length)+" espacios después de la letra";
+ const character=Array.from(lyric.slice(p))[0];
+ return character===" "?"Espacio entre palabras · posición "+(p+1):"Letra «"+character+"» · posición "+(p+1);
+}
+
+  return Object.freeze({parseRows,isChordRow,moveChord,sourceRows,applyPosition,describePosition});
 }
 const shared=createChordParser();
 const NOTES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
@@ -150,4 +176,4 @@ function scoreColumns(rows){
 }
 // Margen pequeño por diferencias de medición de glifos; nunca reduce las columnas.
 const scoreWidth=(rows,fontSize)=>Math.ceil(scoreColumns(rows)*fontSize*0.65+18);
-module.exports={parseSong,transposeOne,chordRow,preserveColumns,scoreColumns,scoreWidth,moveChord:shared.moveChord};
+module.exports={parseSong,transposeOne,chordRow,preserveColumns,scoreColumns,scoreWidth,moveChord:shared.moveChord,sourceRows:shared.sourceRows,applyPosition:shared.applyPosition,describePosition:shared.describePosition};

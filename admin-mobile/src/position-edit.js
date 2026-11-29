@@ -1,30 +1,5 @@
 "use strict";
-const {parseSong,chordRow,moveChord}=require("./chords");
-// Display row indices are mapped back to the canonical source line. A stacked
-// pair consumes two source lines; section markers and blanks consume one.
-function sourceRows(value){
- const lines=String(value??"").replace(/\r\n?/g,"\n").replaceAll("\t","    ").split("\n");
- let line=0;
- return parseSong(value,0,true).map(row=>{
-  const index=line;line+=row.kind==="chords"&&chordRow(lines[index])?2:1;
-  return {row,sourceLine:index};
- });
-}
-function applyPosition(value,message){
- if(!message||message.type!=="chord-position"||![message.row,message.anchor,message.position].every(Number.isSafeInteger)||message.row<0||message.anchor<0||message.position<0)throw Error("Selección de acorde inválida.");
- const entry=sourceRows(value)[message.row];
- if(!entry||entry.row.kind!=="chords"||!entry.row.anchors[message.anchor])throw Error("Selecciona un acorde de la letra.");
- return moveChord(value,entry.sourceLine,message.anchor,message.position);
-}
-// Describe the exact stored character boundary, independently of screen pixels.
-function describePosition(value,message){
- const row=sourceRows(value)[message.row]?.row;
- if(row?.kind!=="chords"||!Number.isSafeInteger(message.position)||message.position<0)throw Error("Posición inválida");
- const lyric=row.lyricLine,p=message.position;
- if(p>=lyric.length)return p===lyric.length?"Final de la frase":"Posición libre · "+(p-lyric.length)+" espacios después de la letra";
- const character=Array.from(lyric.slice(p))[0];
- return character===" "?"Espacio entre palabras · posición "+(p+1):"Letra «"+character+"» · posición "+(p+1);
-}
+const {sourceRows,applyPosition,describePosition}=require("./chords");
 // This is an editor-only bridge over the canonical Inter reader. It uses
 // measured glyph positions and never modifies the saved song in the WebView.
 // Keep the source literal: Hermes may not retain Function.prototype.toString source.
