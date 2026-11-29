@@ -90,7 +90,42 @@ function createChordParser() {
     }
     return rows;
   }
-  return Object.freeze({parseRows,isChordRow});
+
+  // Edit one musical anchor, not the visual space width. Keep all untouched
+  // source lines verbatim and preserve even deliberate post-lyric chords.
+  // The caller supplies the zero-based source line and displayed anchor index.
+  function moveChord(source, sourceLine, anchorIndex, position) {
+    if(typeof source!=="string"||![sourceLine,anchorIndex,position].every(Number.isSafeInteger)||sourceLine<0||anchorIndex<0||position<0)
+      throw new TypeError("Invalid chord selection");
+    const pieces=source.split(/(\r\n|\r|\n)/),at=sourceLine*2;
+    if(at>=pieces.length)throw new RangeError("Unknown source line");
+    const first=pieces[at],next=pieces[at+2];
+    const candidate=parseRows(first+(next===undefined?"":"\n"+next),chord=>chord,true)[0];
+    if(candidate?.kind!=="chords"||!candidate.anchors[anchorIndex])throw new RangeError("Unknown chord");
+    const stacked=candidate.layout==="stacked",lyric=candidate.lyricLine;
+    if(first.includes("\t")||(stacked&&next.includes("\t")))throw new Error("Review tabbed notation before editing");
+    if(position>lyric.length)throw new RangeError("Position outside lyric");
+    if(position>0&&position<lyric.length&&/[\uD800-\uDBFF]/.test(lyric[position-1])&&/[\uDC00-\uDFFF]/.test(lyric[position]))throw new RangeError("Position splits a character");
+    if(candidate.anchors[anchorIndex].position===position)return source;
+    const anchors=candidate.anchors.map((a,i)=>i===anchorIndex?{...a,position}:a).sort((a,b)=>a.position-b.position);
+    let upper="",lower="",cursor=0;
+    for(const a of anchors){
+      if(a.position>lyric.length){
+        if(upper.length&&upper.length>=a.position)throw new Error("Cannot preserve overlapping post-lyric chords");
+        upper=upper.padEnd(a.position," ")+a.chord;
+      }else{
+        lower+=lyric.slice(cursor,a.position)+"("+a.chord+")";cursor=a.position;
+      }
+    }
+    lower+=lyric.slice(cursor);
+    const check=parseRows(upper?upper+"\n"+lower:lower,chord=>chord,true);
+    if(check.length!==1||check[0].kind!=="chords"||check[0].lyricLine!==lyric||JSON.stringify(check[0].anchors)!==JSON.stringify(anchors))
+      throw new Error("Edit would change musical notation");
+    const separator=stacked?pieces[at+1]:(pieces[at+1]||pieces[at-1]||"\n");
+    pieces.splice(at,stacked?3:1,upper?upper+separator+lower:lower);
+    return pieces.join("");
+  }
+  return Object.freeze({parseRows,isChordRow,moveChord});
 }
 const shared=createChordParser();
 const NOTES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
@@ -113,4 +148,4 @@ function scoreColumns(rows){
 }
 // Margen pequeño por diferencias de medición de glifos; nunca reduce las columnas.
 const scoreWidth=(rows,fontSize)=>Math.ceil(scoreColumns(rows)*fontSize*0.65+18);
-module.exports={parseSong,transposeOne,chordRow,preserveColumns,scoreColumns,scoreWidth};
+module.exports={parseSong,transposeOne,chordRow,preserveColumns,scoreColumns,scoreWidth,moveChord:shared.moveChord};
