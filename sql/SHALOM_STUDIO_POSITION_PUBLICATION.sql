@@ -23,12 +23,16 @@ begin
  if auth.uid() is null or public.admin_has_permission('songs.publish') is not true then
   raise exception 'No tienes permiso para publicar cantos';
  end if;
- if sid is null or p_expected is null or p_studio_expected is null then raise exception 'CONFLICT: faltan revisiones';end if;
+ if sid is null or p_expected is null then raise exception 'CONFLICT: faltan revisiones';end if;
  -- Lock in the same order as song deletion/recovery.
  select updated_at into previous from public.songs where id=sid for update;
  if not found or previous is distinct from p_expected then raise exception 'CONFLICT: el canto cambió';end if;
  select * into old_studio from public.song_studio_arrangements where song_id=sid for update;
- if not found or old_studio.song_revision is distinct from previous or old_studio.updated_at is distinct from p_studio_expected or old_studio.arrangement is distinct from p_studio_original then
+ if not found then
+  if p_studio_expected is not null or p_studio_original is not null or p_studio_next is not null then raise exception 'CONFLICT: falta el acompañamiento esperado';end if;
+  return public.admin_publish_song(p_song,p_artists,p_categories,p_albums,p_links,p_capos,p_expected);
+ end if;
+ if p_studio_expected is null or old_studio.song_revision is distinct from previous or old_studio.updated_at is distinct from p_studio_expected or old_studio.arrangement is distinct from p_studio_original then
   raise exception 'CONFLICT: el acompañamiento cambió';
  end if;
  if jsonb_typeof(p_studio_next) is distinct from 'object' or p_studio_next->>'v' is distinct from '1' or octet_length(p_studio_next::text)>64000 then raise exception 'Acompañamiento inválido';end if;

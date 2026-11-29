@@ -2,6 +2,8 @@
 const {BASE,KEY}=require("./config");
 const {mainPayload,relations,ID_FIELDS}=require("./model");
 const {readCatalogPages}=require("./catalog-pagination");
+const {parseSong}=require("./chords");
+const {rebindPositions}=require("./studio-codec");
 function createApi(fetcher,auth){
  async function raw(path,method="GET",body,preference,owner){
   const s=await auth.requireFresh();
@@ -41,12 +43,32 @@ function createApi(fetcher,auth){
   }
   if(table==="songs"){
    const r=relations(record);
-   return raw("/rest/v1/rpc/admin_publish_song","POST",{
+   const body={
     p_song:{...mainPayload(table,record)},
     p_artists:r.song_artists,p_categories:r.song_categories,p_albums:r.album_songs,
     p_links:r.song_links,p_capos:r.song_capo_versions,
     p_expected:expected||null
-   },undefined,owner);
+   };
+   if(!expected)return raw("/rest/v1/rpc/admin_publish_song","POST",body,undefined,owner);
+   const previous=await find("songs",id,owner);
+   if(!previous||previous.updated_at!==expected){const error=Error("CONFLICT: el canto cambió. Conservamos tu borrador.");error.code="CONFLICT";throw error;}
+   const rows=await raw("/rest/v1/song_studio_arrangements?select=song_id,song_revision,updated_at,arrangement&song_id=eq."+quote(id)+"&limit=1","GET",undefined,undefined,owner);
+   if(!Array.isArray(rows)||rows.length>1)throw Error("No se pudo comprobar el acompañamiento. Conservamos tu borrador.");
+   const current=rows[0];
+   let next=null;
+   if(current){
+    if(current.song_revision!==expected||!current.updated_at)throw Error("El acompañamiento requiere revisión desde Studio. Conservamos tu borrador.");
+    if(String(previous.tone||"")!==String(record.tone||"")||Number(previous.capo_position||0)!==Number(record.capo_position||0)||String(previous.capo_key||"")!==String(record.capo_key||""))throw Error("Cambió la tonalidad o el capo. Revisa el acompañamiento.");
+    next=rebindPositions(parseSong(previous.lyrics||"",0),parseSong(record.lyrics||"",0),current.arrangement);
+   }
+   try{
+    const confirmed=await raw("/rest/v1/rpc/admin_publish_song_with_studio_positions","POST",{...body,p_studio_expected:current?.updated_at??null,p_studio_original:current?.arrangement??null,p_studio_next:next},undefined,owner);
+    if(confirmed?.id!==id||!confirmed.updated_at||confirmed.updated_at===expected)throw Error("El servidor no confirmó la nueva revisión.");
+    return confirmed;
+   }catch(error){
+    if(error.code==="PGRST202"||error.code==="42883")throw Error("La protección de acompañamientos aún no está instalada. Conservamos tu borrador.");
+    throw error;
+   }
   }
   const previous=await find(table,id,owner);
   const payload=mainPayload(table,record);
