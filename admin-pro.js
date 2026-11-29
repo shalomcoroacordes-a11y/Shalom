@@ -82,7 +82,7 @@ function apCaptureSongDraft() {
   const form = ap$("#songAdminForm");
   if (!form || !AP.draft) return;
   const data = Object.fromEntries(new FormData(form).entries());
-  const choices = ap$("input[name='collaborator']", form).map(input=>({id:input.value,checked:input.checked}));
+  const choices = ap$$("input[name='collaborator']", form).map(input=>({id:input.value,checked:input.checked}));
   const collaborators = window.ShalomAdminSongDraft.mergeCollaborators(AP.draft.collaborators, choices, data.main_artist_id);
   AP.draft = window.ShalomAdminSongDraft.capture(AP.draft, data, collaborators);
 }
@@ -349,7 +349,7 @@ function apBindSongs() {
   function refreshCollaborators(){
     const query=apNorm(ap$("#collaboratorSearch")?.value).trim();
     let found=0;
-    for(const row of ap$("[data-collaborator-search]",collaboratorsPanel)){
+    for(const row of ap$$("[data-collaborator-search]",collaboratorsPanel)){
       // Keep selected artists visible even while searching for another.
       row.hidden=!!query&&!row.dataset.collaboratorSearch.includes(query)&&!row.querySelector("input").checked;
       if(!row.hidden)found++;

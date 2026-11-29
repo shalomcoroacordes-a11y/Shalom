@@ -9,7 +9,7 @@ assert.ok(begin >= 0 && end > begin, "Debe existir el capturador de canciones");
 
 const form = { id: "songAdminForm" };
 const values = { title: "Canto de prueba", main_artist_id: "a1", category_id: "c1", tone: "G", lyrics: "[Verso]\\nG\\nHola" };
-let collaborators = [{ value: "a2" }, { value: "a3" }];
+let collaborators = [{ value: "a2", checked: true }, { value: "a3", checked: true }];
 const state = { draft: { category_ids: ["c1", "c2"], category_id: "c1" } };
 class FakeFormData {
   constructor(target) { assert.equal(target, form); }
@@ -21,7 +21,7 @@ const scope = {
   FormData: FakeFormData,
   ap$: selector => selector === "#songAdminForm" ? form : null,
   ap$$: selector => {
-    assert.equal(selector, "input[name='collaborator']:checked");
+    assert.equal(selector, "input[name='collaborator']");
     return collaborators;
   }
 };
@@ -32,12 +32,17 @@ assert.deepEqual(Array.from(state.draft.collaborators), ["a2", "a3"]);
 assert.deepEqual(Array.from(state.draft.category_ids), ["c1", "c2"]);
 assert.equal(state.draft.title, values.title);
 
-collaborators = [];
+collaborators = [{ value: "a2", checked: false }, { value: "a3", checked: false }];
 values.title = "Canción sin colaboradores";
 vm.runInContext("apCaptureSongDraft();", scope);
 assert.deepEqual(Array.from(state.draft.collaborators), []);
 assert.equal(state.draft.title, values.title);
 assert.deepEqual(Array.from(state.draft.category_ids), ["c1", "c2"]);
+// A filtered catalog or an absent artist must not silently remove relationships.
+state.draft.collaborators=["a2","missing"];
+collaborators=[{value:"a3",checked:true}];
+vm.runInContext("apCaptureSongDraft();",scope);
+assert.deepEqual(Array.from(state.draft.collaborators),["a2","missing","a3"]);
 console.log("SHALOM: guardado de canciones — formulario y selección múltiple correctos.");
 
 const saveStart=source.indexOf("function apSongPublication("),saveEnd=source.indexOf("async function apHandleDeleteError(",saveStart);
