@@ -18,3 +18,30 @@ assert.match(script,/touchstart/);
 assert.match(script,/capture:true,passive:false/);
 assert.match(script,/chord-selected/);
 console.log("Visual position bridge: canonical source mapping and safe draft-only edits.");
+
+// Execute the real browser script with delayed font/bridge readiness, not just syntax.
+const handlers={},messages=[],timers=[];
+let scoreReady=false,bridgeReady=false;
+const docMock={head:{append(){}},createElement(){return{};},querySelector(){return scoreReady?{}:null;},addEventListener(type,fn){(handlers[type]||=[]).push(fn);}};
+const win={setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},get ReactNativeWebView(){return bridgeReady?{postMessage(value){messages.push(JSON.parse(value));}}:undefined;}};
+const run=new Function("window","document",script);
+run(win,docMock);
+assert.equal(messages.length,0);
+scoreReady=true;timers.shift()();assert.equal(messages.length,0);
+bridgeReady=true;timers.shift()();assert.deepEqual(messages,[{type:"position-editor-ready",available:true}]);
+run(win,docMock);assert.equal(handlers.touchstart.length,1,"Reinitialization must not duplicate gestures");
+assert.equal(messages.length,2,"Native onLoadEnd can recover missed handshake");
+// Real touch selection and drag dispatch over a measurable lyric line.
+const textNode={nodeType:3,textContent:"Una frase"};
+const lyric={firstChild:textNode,getBoundingClientRect(){return{left:0};},append(){}};
+docMock.createElement=()=>({style:{},getBoundingClientRect(){return{width:5};},remove(){}});
+docMock.createRange=()=>({i:0,setStart(n,i){this.i=i;},collapse(){},getBoundingClientRect(){return{left:this.i*10};}});
+const score={classList:{contains:n=>n==="score-proportional"},children:[]};
+const pair={parentElement:score,querySelector:()=>lyric};score.children.push(pair);
+const note={textContent:"G",dataset:{position:"4"},classList:{add(){},remove(){}},closest:()=>pair,parentElement:{children:[]}};note.parentElement.children.push(note);
+const touch=(x)=>({target:{closest:n=>n===".score-chord"?note:pair},touches:[{identifier:7,clientX:x,clientY:20}],changedTouches:[{identifier:7,clientX:x,clientY:20}],cancelable:true,preventDefault(){},stopPropagation(){}});
+handlers.touchstart[0](touch(40));
+assert.deepEqual(messages.at(-1),{type:"chord-selected",row:0,anchor:0,position:4,chord:"G"});
+handlers.touchend[0](touch(60));
+assert.deepEqual(messages.at(-1),{type:"chord-position",row:0,anchor:0,position:6});
+console.log("Visual editor: delayed native bridge, idempotent readiness and touch drag executed.");

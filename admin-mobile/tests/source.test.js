@@ -77,4 +77,5 @@ assert.match(lyrics,/h\(ScorePreview,\{value:content,font,fitWidth\}\)/);
 assert.match(lyrics,/h\(PositionEditor,\{value:content,font,fitWidth,onChange\}\)/);
 assert.match(scorePreview,/scoreHtml\(parseSong\(value,0,true\),font,\{scrollDocument:true,mode:fitWidth\?"width":"manual"\},scoreAssets\)/);
 assert.match(scorePreview,/interactive\?editorDocument\(html\):html/);
+assert.match(scorePreview,/onLoadEnd:\(\)=>web\.current\?\.injectJavaScript\(positionScript\)/);
 assert.doesNotMatch(editorScreen,/renderLines\(/);

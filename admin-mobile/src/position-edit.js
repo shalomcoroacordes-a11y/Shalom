@@ -18,15 +18,15 @@ function applyPosition(value,message){
 }
 // This is an editor-only bridge over the canonical Inter reader. It uses
 // measured glyph positions and never modifies the saved song in the WebView.
-function interaction(){
+// Keep the source literal: Hermes may not retain Function.prototype.toString source.
+const script=String.raw`(function interaction(){
  const doc=document;
- if(doc.documentElement.dataset.positionEditor==="ready")return;
- doc.documentElement.dataset.positionEditor="ready";
+ if(window.ShalomPositionEditor){window.ShalomPositionEditor.report();return;}
  const css=doc.createElement("style");
  css.textContent=".score-proportional .score-pair{padding-right:56px}.score-proportional .score-chord{touch-action:none;pointer-events:auto;cursor:grab;z-index:2}.score-proportional .score-chord.position-selected{outline:2px solid currentColor;outline-offset:3px;border-radius:3px;background:#204535}.score-proportional{user-select:none;-webkit-user-select:none}.score-proportional .score-lyric{min-height:1em}.position-target{position:absolute;pointer-events:none;width:2px;background:#69cba7;z-index:3}";
  doc.head.append(css);
  let selected=null,drag=null;
- const post=value=>window.ReactNativeWebView?.postMessage(JSON.stringify(value));
+ const post=value=>{const bridge=window.ReactNativeWebView;if(!bridge||typeof bridge.postMessage!=="function")return false;bridge.postMessage(JSON.stringify(value));return true;};
  const chordNote=e=>e.target.closest?.(".score-chord");
  const pairOf=e=>e.target.closest?.(".score-pair");
  function clear(){if(selected)selected.note.classList.remove("position-selected");selected=null;}
@@ -97,11 +97,22 @@ function interaction(){
   const d=drag;drag=null;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)send(e.clientX);
  });
  doc.addEventListener("pointercancel",e=>{if(e.pointerType!=="touch")drag=null;});
- const notifyReady=()=>requestAnimationFrame(()=>post({type:"position-editor-ready",available:!!doc.querySelector(".score-proportional")}));
- if(window.ShalomScoreReader)window.ShalomScoreReader.loadFont().then(notifyReady,notifyReady);
- else notifyReady();
-}
-const script="("+interaction.toString()+")();true;";
+ let readinessTimer=null;
+ function report(){
+  if(readinessTimer!==null)window.clearTimeout(readinessTimer);
+  let attempts=0;
+  function check(){
+   readinessTimer=null;
+   const available=!!doc.querySelector(".score-proportional");
+   if(available&&post({type:"position-editor-ready",available:true}))return;
+   if(++attempts>=30){post({type:"position-editor-ready",available:false});return;}
+   readinessTimer=window.setTimeout(check,100);
+  }
+  check();
+ }
+ window.ShalomPositionEditor=Object.freeze({report});
+ report();
+})();true;`;
 // The script is static, never constructed from song lyrics. Include it in the
 // local HTML itself so it does not depend on WebView on-load injection timing.
 function editorDocument(html){
