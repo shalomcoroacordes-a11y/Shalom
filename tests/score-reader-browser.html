@@ -139,6 +139,12 @@
   assert(draft==="Una (Em)frase"&&edits===2,"Replace keeps exact anchor");
   selectFirst();control("remove").click();control("confirm").click();
   assert(draft==="Una frase"&&edits===3,"Remove preserves all lyric");
+  control("expand").click();
+  const expanded=document.querySelector(".admin-position-expanded");
+  assert(expanded?.open&&expanded.contains(host)&&draft==="Una frase"&&edits===3,"Expanded editor uses same draft and host");
+  control("undo").click();assert(draft==="Una (Em)frase"&&edits===4,"Undo survives expansion");
+  control("expand").click();await new Promise(resolve=>setTimeout(resolve,50));
+  assert(!expanded.isConnected&&host.isConnected&&draft==="Una (Em)frase","Reducing preserves edited draft");
   session.destroy();host.remove();
   report.dataset.status="pass";report.textContent="PASS: real browser Inter anchors, Studio identities and draft-only position editor";
  }catch(e){report.dataset.status="fail";report.textContent="FAIL: "+e.message;}
