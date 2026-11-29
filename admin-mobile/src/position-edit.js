@@ -20,19 +20,24 @@ function applyPosition(value,message){
 // measured glyph positions and never modifies the saved song in the WebView.
 function interaction(){
  const doc=document;
+ if(doc.documentElement.dataset.positionEditor==="ready")return;
+ doc.documentElement.dataset.positionEditor="ready";
  const css=doc.createElement("style");
- css.textContent=".score-pair{padding-right:96px}.score-chord{touch-action:none;cursor:grab}.score-chord.position-selected{outline:1px solid currentColor;outline-offset:3px;border-radius:3px}.score-proportional{user-select:none;-webkit-user-select:none}";
+ css.textContent=".score-proportional .score-pair{padding-right:56px}.score-proportional .score-chord{touch-action:none;pointer-events:auto;cursor:grab;z-index:2}.score-proportional .score-chord.position-selected{outline:2px solid currentColor;outline-offset:3px;border-radius:3px;background:#204535}.score-proportional{user-select:none;-webkit-user-select:none}.score-proportional .score-lyric{min-height:1em}.position-target{position:absolute;pointer-events:none;width:2px;background:#69cba7;z-index:3}";
  doc.head.append(css);
  let selected=null,drag=null;
+ const post=value=>window.ReactNativeWebView?.postMessage(JSON.stringify(value));
  const chordNote=e=>e.target.closest?.(".score-chord");
  const pairOf=e=>e.target.closest?.(".score-pair");
  function clear(){if(selected)selected.note.classList.remove("position-selected");selected=null;}
  function choose(note){
   const pair=note.closest(".score-pair"),score=pair?.parentElement;
-  if(!score?.classList.contains("score-proportional"))return;
+  if(!score?.classList.contains("score-proportional"))return false;
   clear();
   selected={note,pair,row:Array.from(score.children).indexOf(pair),anchor:Array.from(note.parentElement.children).indexOf(note)};
   note.classList.add("position-selected");
+  post({type:"chord-selected",row:selected.row,anchor:selected.anchor,position:Number(note.dataset.position),chord:note.textContent});
+  return true;
  }
  function atX(pair,x){
   const lyric=pair.querySelector(".score-lyric"),node=lyric.firstChild;
@@ -54,29 +59,51 @@ function interaction(){
  function send(x){
   if(!selected)return;
   const {pair,row,anchor}=selected,position=atX(pair,x);
-  clear();
-  window.ReactNativeWebView?.postMessage(JSON.stringify({type:"chord-position",row,anchor,position}));
+  post({type:"chord-position",row,anchor,position});
  }
+ function stop(e){if(e.cancelable)e.preventDefault();e.stopPropagation();}
+ // Capture native touch events before the horizontal scroll container.
+ // Two-finger zoom remains owned by the common score reader.
+ doc.addEventListener("touchstart",e=>{
+  if(e.touches.length!==1){drag=null;return;}
+  const t=e.changedTouches[0],note=chordNote(e);
+  if(note&&choose(note)){drag={id:t.identifier,x:t.clientX,y:t.clientY,tap:false};stop(e);}
+  else if(selected&&pairOf(e)===selected.pair)drag={id:t.identifier,x:t.clientX,y:t.clientY,tap:true};
+  else drag=null;
+ },{capture:true,passive:false});
+ doc.addEventListener("touchmove",e=>{
+  if(e.touches.length!==1){drag=null;return;}
+  if(drag&&!drag.tap)stop(e);
+ },{capture:true,passive:false});
+ doc.addEventListener("touchend",e=>{
+  if(!drag)return;
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===drag.id);
+  if(!t)return;
+  const d=drag;drag=null;
+  if(d.tap){if(Math.hypot(t.clientX-d.x,t.clientY-d.y)<9){stop(e);send(t.clientX);}return;}
+  stop(e);
+  if(selected&&Math.hypot(t.clientX-d.x,t.clientY-d.y)>5)send(t.clientX);
+ },{capture:true,passive:false});
+ doc.addEventListener("touchcancel",()=>{drag=null;},{capture:true});
+ // Mouse / stylus accessibility without duplicating synthesized touch events.
  doc.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch")return;
   const note=chordNote(e);
-  if(note){
-   choose(note);
-   drag={id:e.pointerId,x:e.clientX,y:e.clientY};
-   note.setPointerCapture?.(e.pointerId);
-   e.preventDefault();
-  }else if(selected&&pairOf(e)===selected.pair){
-   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tap:true};
-  }else{clear();drag=null;}
+  if(note&&choose(note)){drag={id:e.pointerId,x:e.clientX,y:e.clientY};note.setPointerCapture?.(e.pointerId);stop(e);}
+  else if(selected&&pairOf(e)===selected.pair)send(e.clientX);
  });
  doc.addEventListener("pointerup",e=>{
-  if(!drag||drag.id!==e.pointerId)return;
-  const d=drag;drag=null;
-  if(d.tap){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)send(e.clientX);return;}
-  if(!selected)return;
-  const rect=selected.pair.getBoundingClientRect();
-  if(Math.abs(e.clientX-d.x)>5&&e.clientY>=rect.top-32&&e.clientY<=rect.bottom+32)send(e.clientX);
+  if(e.pointerType==="touch"||!drag||drag.id!==e.pointerId)return;
+  const d=drag;drag=null;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)send(e.clientX);
  });
- doc.addEventListener("pointercancel",()=>{drag=null;});
+ doc.addEventListener("pointercancel",e=>{if(e.pointerType!=="touch")drag=null;});
+ post({type:"position-editor-ready"});
 }
 const script="("+interaction.toString()+")();true;";
-module.exports={sourceRows,applyPosition,script};
+// The script is static, never constructed from song lyrics. Include it in the
+// local HTML itself so it does not depend on WebView on-load injection timing.
+function editorDocument(html){
+ if(typeof html!=="string"||!html.endsWith("</body></html>"))throw Error("Documento musical inválido.");
+ return html.slice(0,-14)+"<script>"+script+"</script></body></html>";
+}
+module.exports={sourceRows,applyPosition,script,editorDocument};

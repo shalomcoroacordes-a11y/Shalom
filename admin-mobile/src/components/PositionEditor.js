@@ -5,11 +5,13 @@ const {S,C}=require("../styles");
 const ScorePreview=require("./ScorePreview");
 const {applyPosition}=require("../position-edit");
 const h=React.createElement;
-function action(label,onPress){return h(Pressable,{style:S.lyricTool,onPress,accessibilityRole:"button"},h(Text,{style:{color:C.green,fontWeight:"700",fontSize:12}},label));}
+function action(label,onPress){return h(Pressable,{style:S.lyricTool,onPress,accessibilityRole:"button"},h(Text,{style:{color:C.text,fontWeight:"700",fontSize:12}},label));}
 function PositionEditor({value,font,onChange}){
  const [pending,setPending]=React.useState(null),[error,setError]=React.useState("");
  const [undo,setUndo]=React.useState(null);
+ const [selection,setSelection]=React.useState(null),[ready,setReady]=React.useState(false);
  const active=pending?.before===value?pending:null;
+ const chosen=selection?.source===value?selection:null;
  function propose(message){
   if(active)return;
   try{
@@ -20,12 +22,14 @@ function PositionEditor({value,font,onChange}){
  function confirm(){
   if(!active)return;
   setUndo({before:active.before,after:active.next});
-  setPending(null);onChange(active.next);
+  setPending(null);setSelection(null);onChange(active.next);
  }
  function revert(){if(undo?.after===value){onChange(undo.before);setUndo(null);setPending(null);}}
  return h(View,{style:{flex:1,gap:8}},
   h(Text,{style:S.note},active?"Comprueba la nueva posición antes de confirmar.":"Toca un acorde y luego la letra, o deslízalo. También puedes colocarlo después de la frase."),
-  h(ScorePreview,{value:active?.next??value,font,onPosition:active?undefined:propose}),
+  h(ScorePreview,{value:active?.next??value,font,onPosition:active?undefined:propose,onSelection:message=>setSelection({...message,source:value}),onReady:()=>setReady(true)}),
+  !active&&chosen?h(View,{style:{flexDirection:"row",alignItems:"center",gap:8,justifyContent:"space-between"}},h(Text,{style:S.note},"Acorde: "+chosen.chord),action("←",()=>propose({...chosen,type:"chord-position",position:Math.max(0,chosen.position-1)})),action("→",()=>propose({...chosen,type:"chord-position",position:chosen.position+1}))):null,
+  !ready&&!active?h(Text,{style:S.note},"Preparando controles del editor visual…"):null,
   error?h(Text,{style:S.error},error):null,
   h(View,{style:{flexDirection:"row",gap:8,justifyContent:"space-between"}},
    active?action("Cancelar",()=>setPending(null)):undo?.after===value?action("Deshacer",revert):null,
