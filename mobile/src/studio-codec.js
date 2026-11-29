@@ -63,5 +63,26 @@ function decode(anchors,value){
  if(value.j!==undefined){if(!Array.isArray(value.j)||value.j.some(c=>!Array.isArray(c)||c.length!==6))throw Error("Indicaciones de letra inválidas.");config.lyricCues=core.normalizeLyricCues(value.j.map(([start,end,source,action,audience,text])=>({start,end,source,action,audience,text})));}
  core.compile(anchors,config);return config;
 }
-return Object.freeze({encode,decode,encodeLyricCues,decodeLyricCues});
+
+// Only a pure positioning edit may inherit the old timing. Never infer a
+// musical rearrangement or attach an already-stale accompaniment.
+function rebindPositions(beforeRows,afterRows,value){
+ if(!Array.isArray(beforeRows)||!Array.isArray(afterRows)||beforeRows.length!==afterRows.length)throw Error("La estructura del canto cambió; revisa el acompañamiento.");
+ const fingerprint=row=>JSON.stringify([row.kind,row.kind==="chords"?row.lyricLine:row.kind==="chordsOnly"?null:row.text??null]);
+ if(beforeRows.some((row,i)=>fingerprint(row)!==fingerprint(afterRows[i])))throw Error("La letra o las secciones cambiaron; revisa el acompañamiento.");
+ const before=core.anchorsFromRows(beforeRows),after=core.anchorsFromRows(afterRows);
+ if(before.length!==after.length||before.some((a,i)=>a.line!==after[i].line||a.chord!==after[i].chord||a.section!==after[i].section))throw Error("La secuencia musical cambió; revisa el acompañamiento.");
+ const cues=value?.k==="lyrics"?decodeLyricCues(value):decode(before,value).lyricCues||[];
+ if(cues.some(c=>!core.validLyricCue(beforeRows,c)||!core.validLyricCue(afterRows,c)))throw Error("Revisa las indicaciones de letra.");
+ if(value.k==="lyrics")return {...value};
+ // Repeated symbols on one row cannot be unambiguously identified by order
+ // alone if their columns change. Leave those cases for explicit review.
+ const counts=new Map();
+ before.forEach(a=>{const key=JSON.stringify([a.line,a.chord]);counts.set(key,(counts.get(key)||0)+1);});
+ if(before.some((a,i)=>a.column!==after[i].column&&counts.get(JSON.stringify([a.line,a.chord]))>1))throw Error("Acordes repetidos: revisa la sincronización.");
+ const next={...value,s:core.signature(after)};
+ decode(after,next);
+ return next;
+}
+return Object.freeze({encode,decode,encodeLyricCues,decodeLyricCues,rebindPositions});
 });
