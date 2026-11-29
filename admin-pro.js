@@ -419,9 +419,24 @@ async function apSaveSong(event) {
   AP.songSaving = true;
   apNote("Guardando canto y relaciones…");
   try {
-    const result = await AdminPro.rpc("admin_publish_song", payload);
+    let result;
+    if (!payload.p_expected) result = await AdminPro.rpc("admin_publish_song", payload);
+    else {
+      const protection=window.ShalomPositionPublication;
+      if(!protection||!window.ShalomChords||!window.ShalomStudioCodec)throw Error("No está disponible la protección de acompañamientos.");
+      const previous=await AdminPro.from("songs").select("id,updated_at,lyrics,tone,capo_position,capo_key").eq("id",payload.p_song.id).maybeSingle();
+      if(previous.error)throw previous.error;
+      if(!previous.data||previous.data.updated_at!==payload.p_expected)throw protection.conflict();
+      if(!current())return;
+      const arrangement=await AdminPro.from("song_studio_arrangements").select("song_id,song_revision,updated_at,arrangement").eq("song_id",payload.p_song.id).maybeSingle();
+      if(arrangement.error)throw arrangement.error;
+      if(!current())return;
+      const protectedPayload=protection.prepare(payload,previous.data,arrangement.data,window.ShalomChords.sourceRows,window.ShalomStudioCodec.rebindPositions);
+      result=await AdminPro.rpc("admin_publish_song_with_studio_positions",protectedPayload);
+      if(result.error)throw protection.explain(result.error);
+    }
     if (result.error) throw result.error;
-    if (result.data?.id !== edit.id || !result.data.updated_at) throw Error("El servidor no confirmó la publicación.");
+    if (result.data?.id !== edit.id || !result.data.updated_at || result.data.updated_at === payload.p_expected) throw Error("El servidor no confirmó la publicación.");
     if (!current()) return;
     // Preserve changes typed while a request was pending; advance only the confirmed revision.
     if (JSON.stringify([AP.draft, AP.links, AP.capos]) !== snapshot) {
