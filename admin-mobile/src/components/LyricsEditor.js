@@ -5,13 +5,14 @@ const {View,Text,TextInput,ScrollView,Pressable,Modal,KeyboardAvoidingView,Platf
 const {SafeAreaView,useSafeAreaInsets}=require("react-native-safe-area-context");
 const {S,C}=require("../styles");
 const ScorePreview=require("./ScorePreview");
+const PositionEditor=require("./PositionEditor");
 const h=React.createElement;
 const SECTIONS=["Intro","Verso 1","Pre-coro","Coro","Puente","Intermedio","Final"];
 function text(t,style){return h(Text,{style},t);}
 function tool(t,fn){return h(Pressable,{key:t,style:S.lyricTool,onPress:fn,accessibilityRole:"button"},text(t,{color:C.text,fontSize:12,fontWeight:"700"}));}
 function LyricsEditor({value,onChange,onOpenCues}){
  const {height}=useWindowDimensions(),insets=useSafeAreaInsets();
- const [full,setFull]=useState(false),[preview,setPreview]=useState(false),[font,setFont]=useState(15);
+ const [full,setFull]=useState(false),[preview,setPreview]=useState(false),[positionMode,setPositionMode]=useState(false),[font,setFont]=useState(15);
  const selection=useRef({start:0,end:0});
  const content=String(value||"");
  function insertSection(name){
@@ -42,7 +43,7 @@ function LyricsEditor({value,onChange,onOpenCues}){
   onOpenCues?tool("＋ Indicación",()=>{setFull(false);onOpenCues();}):null,SECTIONS.map(s=>tool("＋ "+s,()=>insertSection(s))));}
  function header(){return h(View,{style:S.apart},
   h(View,{style:{flex:1,gap:3}},text("Letra y acordes",S.section),text("Usa la vista previa para comprobar la posición real. Puedes escribir (G) justo antes de una sílaba.",S.note)),
-  tool("⤢  Ampliar",()=>{setFull(true);setPreview(false);}));
+  tool("⤢  Ampliar",()=>{setFull(true);setPreview(false);setPositionMode(false);}));
  }
  return h(View,{style:{gap:10}},header(),toolbar(),editor(false),
   h(View,{style:{flexDirection:"row",gap:8,justifyContent:"space-between",alignItems:"center"}},
@@ -55,10 +56,11 @@ function LyricsEditor({value,onChange,onOpenCues}){
       h(View,{style:S.apart},
        h(View,{style:{gap:3,flex:1}},text("Editor de canto",S.section),text("Espacio amplio para trabajar con letra y acordes",S.caption)),
        tool("✓ Listo",()=>setFull(false))),
-      h(View,{style:{flexDirection:"row",gap:8}},tool(preview?"✎ Editar":"◉ Vista previa",()=>setPreview(p=>!p)),
+      h(View,{style:{flexDirection:"row",gap:8}},tool(preview||positionMode?"✎ Editar":"◉ Vista previa",()=>{if(positionMode){setPositionMode(false);setPreview(false);}else setPreview(p=>!p);}),
+       tool("Mover acordes",()=>{setPreview(false);setPositionMode(p=>!p);}),
        tool("A−",()=>setFont(n=>Math.max(13,n-1))),tool("A+",()=>setFont(n=>Math.min(21,n+1)))),
-      toolbar(),
-      preview?h(View,{style:{flex:1}},h(ScorePreview,{value:content,font})):editor(true),
+      positionMode?null:toolbar(),
+      positionMode?h(PositionEditor,{value:content,font,onChange}):preview?h(View,{style:{flex:1}},h(ScorePreview,{value:content,font})):editor(true),
       h(View,{style:{paddingBottom:Math.max(8,insets.bottom)}},text("Los cambios permanecen en este borrador hasta que lo guardes.",S.note))
      )))
   )

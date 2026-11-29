@@ -1,0 +1,34 @@
+"use strict";
+const React=require("react");
+const {View,Text,Pressable}=require("react-native");
+const {S,C}=require("../styles");
+const ScorePreview=require("./ScorePreview");
+const {applyPosition}=require("../position-edit");
+const h=React.createElement;
+function action(label,onPress){return h(Pressable,{style:S.lyricTool,onPress,accessibilityRole:"button"},h(Text,{style:{color:C.green,fontWeight:"700",fontSize:12}},label));}
+function PositionEditor({value,font,onChange}){
+ const [pending,setPending]=React.useState(null),[error,setError]=React.useState("");
+ const [undo,setUndo]=React.useState(null);
+ const active=pending?.before===value?pending:null;
+ function propose(message){
+  if(active)return;
+  try{
+   const next=applyPosition(value,message);setError("");
+   if(next!==value)setPending({before:value,next});
+  }catch(e){setError(e.message);}
+ }
+ function confirm(){
+  if(!active)return;
+  setUndo({before:active.before,after:active.next});
+  setPending(null);onChange(active.next);
+ }
+ function revert(){if(undo?.after===value){onChange(undo.before);setUndo(null);setPending(null);}}
+ return h(View,{style:{flex:1,gap:8}},
+  h(Text,{style:S.note},active?"Comprueba la nueva posición antes de confirmar.":"Toca un acorde y luego la letra, o deslízalo. También puedes colocarlo después de la frase."),
+  h(ScorePreview,{value:active?.next??value,font,onPosition:active?undefined:propose}),
+  error?h(Text,{style:S.error},error):null,
+  h(View,{style:{flexDirection:"row",gap:8,justifyContent:"space-between"}},
+   active?action("Cancelar",()=>setPending(null)):undo?.after===value?action("Deshacer",revert):null,
+   active?action("Confirmar posición",confirm):null));
+}
+module.exports=PositionEditor;

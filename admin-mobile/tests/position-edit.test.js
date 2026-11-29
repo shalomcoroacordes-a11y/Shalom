@@ -1,0 +1,14 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {sourceRows,applyPosition,script}=require("../src/position-edit");
+const source="[Verso]\r\nA   G\r\nUna frase\r\n\r\n[Coro]\r\n(D)Otra (Em)letra";
+assert.deepEqual(sourceRows(source).map(x=>x.sourceLine),[0,1,3,4,5]);
+const event={type:"chord-position",row:1,anchor:1,position:14};
+const next=applyPosition(source,event);
+assert.equal(next,"[Verso]\r\n              G\r\n(A)Una frase\r\n\r\n[Coro]\r\n(D)Otra (Em)letra");
+assert.equal(applyPosition(source,{...event,position:4}),source);
+assert.throws(()=>applyPosition(source,{...event,row:2}),/Selecciona/);
+assert.throws(()=>applyPosition(source,{...event,position:-1}),/inválida/);
+assert.throws(()=>applyPosition(source,{...event,position:999}),/outside lyric/);
+new Function(script);
+console.log("Visual position bridge: canonical source mapping and safe draft-only edits.");
