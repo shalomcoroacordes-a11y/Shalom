@@ -115,6 +115,11 @@ function createChordParser() {
     if(position>lyric.length+128)throw new RangeError("Position outside lyric and free space");
     if(position>0&&position<lyric.length&&/[\uD800-\uDBFF]/.test(lyric[position-1])&&/[\uDC00-\uDFFF]/.test(lyric[position]))throw new RangeError("Position splits a character");
     const anchors=candidate.anchors.map((a,i)=>i===anchorIndex?{...a,position}:a).sort((a,b)=>a.position-b.position);
+    return writeAnchors(pieces,at,stacked,lyric,anchors);
+  }
+  // One serializer for moving, inserting, replacing and deleting notes.
+  // Compare the entire edited row before returning any draft.
+  function writeAnchors(pieces,at,stacked,lyric,anchors){
     let upper="",lower="",cursor=0;
     for(const a of anchors){
       if(a.position>lyric.length){
@@ -126,7 +131,7 @@ function createChordParser() {
     }
     lower+=lyric.slice(cursor);
     const check=parseRows(upper?upper+"\n"+lower:lower,chord=>chord,true);
-    if(check.length!==1||check[0].kind!=="chords"||check[0].lyricLine!==lyric||JSON.stringify(check[0].anchors)!==JSON.stringify(anchors))
+    if(check.length!==1||(anchors.length?check[0].kind!=="chords"||check[0].lyricLine!==lyric||JSON.stringify(check[0].anchors)!==JSON.stringify(anchors):check[0].kind!=="lyric"||check[0].text!==lyric))
       throw new Error("Edit would change musical notation");
     const separator=stacked?pieces[at+1]:(pieces[at+1]||pieces[at-1]||"\n");
     pieces.splice(at,stacked?3:1,upper?upper+separator+lower:lower);
@@ -149,20 +154,43 @@ function applyPosition(value,message){
  return moveChord(value,entry.sourceLine,message.anchor,message.position);
 }
 // Describe the exact stored character boundary, independently of screen pixels.
+function editChord(value,message){
+ if(typeof value!=="string"||!message||!["add","replace","remove"].includes(message.type)||!Number.isSafeInteger(message.row)||message.row<0)throw Error("Selección de acorde inválida.");
+ const entry=sourceRows(value)[message.row];
+ if(!entry||!["lyric","chords"].includes(entry.row.kind))throw Error("Selecciona una línea de letra.");
+ const row=entry.row,lyric=row.kind==="lyric"?row.text:row.lyricLine;
+ const anchors=(row.anchors||[]).map(a=>({...a}));
+ const pieces=value.split(/(\r\n|\r|\n)/),at=entry.sourceLine*2,stacked=row.layout==="stacked";
+ if(pieces[at].includes("\t")||(stacked&&pieces[at+2].includes("\t")))throw Error("Revisa la notación con tabulaciones antes de editar.");
+ if(message.type!=="remove"&&(typeof message.chord!=="string"||!chordToken.test(message.chord)))throw Error("Escribe un acorde válido, por ejemplo Em, Bb o G/B.");
+ if(message.type==="add"){
+  const p=message.position;
+  if(!Number.isSafeInteger(p)||p<0||p>lyric.length+128)throw Error("Posición inválida.");
+  if(p>0&&p<lyric.length&&/[\uD800-\uDBFF]/.test(lyric[p-1])&&/[\uDC00-\uDFFF]/.test(lyric[p]))throw Error("La posición divide un carácter.");
+  anchors.push({position:p,chord:message.chord});
+  anchors.sort((a,b)=>a.position-b.position);
+ }else{
+  if(!Number.isSafeInteger(message.anchor)||!anchors[message.anchor])throw Error("Selecciona un acorde existente.");
+  if(message.type==="remove")anchors.splice(message.anchor,1);
+  else if(anchors[message.anchor].chord===message.chord)return value;
+  else anchors[message.anchor].chord=message.chord;
+ }
+ return writeAnchors(pieces,at,stacked,lyric,anchors);
+}
 function describePosition(value,message){
  const row=sourceRows(value)[message.row]?.row;
- if(row?.kind!=="chords"||!Number.isSafeInteger(message.position)||message.position<0)throw Error("Posición inválida");
- const lyric=row.lyricLine,p=message.position;
+ if(!["chords","lyric"].includes(row?.kind)||!Number.isSafeInteger(message.position)||message.position<0)throw Error("Posición inválida");
+ const lyric=row.kind==="lyric"?row.text:row.lyricLine,p=message.position;
  if(p>=lyric.length)return p===lyric.length?"Final de la frase":"Posición libre · "+(p-lyric.length)+" espacios después de la letra";
  const character=Array.from(lyric.slice(p))[0];
  return character===" "?"Espacio entre palabras · posición "+(p+1):"Letra «"+character+"» · posición "+(p+1);
 }
 
-  return Object.freeze({parseRows,isChordRow,moveChord,sourceRows,applyPosition,describePosition});
+  return Object.freeze({parseRows,isChordRow,moveChord,sourceRows,applyPosition,editChord,describePosition});
 }
 // END CANONICAL CHORD PARSER
 
-  const {parseRows,isChordRow,moveChord,sourceRows,applyPosition,describePosition}=createChordParser();
+  const {parseRows,isChordRow,moveChord,sourceRows,applyPosition,editChord,describePosition}=createChordParser();
   const escapeHTML = (text) => String(text ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -187,7 +215,7 @@ function describePosition(value,message){
       return '<span class="song-plain-line">'+escapeHTML(row.text)+'</span>';
     }).join("");
   }
-  const api=Object.freeze({render,isChordRow,parseRows,moveChord,sourceRows,applyPosition,describePosition});
+  const api=Object.freeze({render,isChordRow,parseRows,moveChord,sourceRows,applyPosition,editChord,describePosition});
   if(typeof module==="object"&&module.exports)module.exports=api;
   else window.ShalomChords=api;
 })();

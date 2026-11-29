@@ -21,4 +21,4 @@ function scoreColumns(rows){
 }
 // Margen pequeño por diferencias de medición de glifos; nunca reduce las columnas.
 const scoreWidth=(rows,fontSize)=>Math.ceil(scoreColumns(rows)*fontSize*0.65+18);
-module.exports={parseSong,transposeOne,chordRow,preserveColumns,scoreColumns,scoreWidth,moveChord:shared.moveChord,sourceRows:shared.sourceRows,applyPosition:shared.applyPosition,describePosition:shared.describePosition};
+module.exports={parseSong,transposeOne,chordRow,preserveColumns,scoreColumns,scoreWidth,moveChord:shared.moveChord,sourceRows:shared.sourceRows,applyPosition:shared.applyPosition,editChord:shared.editChord,describePosition:shared.describePosition};

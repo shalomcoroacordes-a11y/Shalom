@@ -256,7 +256,9 @@ jobs:
         run: node tests/song-reader-chords.cjs
 
       - name: Verify web and native chord interpretation parity
-        run: node tests/chord-engine-parity.cjs
+        run: |
+          node tests/chord-engine-parity.cjs
+          node tests/chord-edit-operations.cjs
 
       - name: Verify canonical chord parser ownership and exact markup
         run: node tests/canonical-chord-parser.cjs
