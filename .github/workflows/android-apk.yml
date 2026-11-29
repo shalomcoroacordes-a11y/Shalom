@@ -19,12 +19,12 @@ concurrency:
   group: shalom-android-apk
   cancel-in-progress: true
 env:
-  BASELINE_VERSION: "0.4.26"
-  BASELINE_CODE: "49"
-  CANDIDATE_CODE: "50"
+  BASELINE_VERSION: "0.4.27"
+  BASELINE_CODE: "50"
+  CANDIDATE_CODE: "51"
 jobs:
   build-apk:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.27') && inputs.publish_official == true && github.sha == inputs.approved_sha
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.28') && inputs.publish_official == true && github.sha == inputs.approved_sha
     permissions:
       contents: write
       actions: read
@@ -88,7 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/shalom-upgrade"
-          gh release download android-v0.4.26 --pattern "SHALOM-Android-v0.4.26.apk" --dir "$RUNNER_TEMP/shalom-upgrade"
+          gh release download android-v0.4.27 --pattern "SHALOM-Android-v0.4.27.apk" --dir "$RUNNER_TEMP/shalom-upgrade"
           bash scripts/verify-upgrade-candidate.sh
       - name: Enable emulator acceleration
         run: |
