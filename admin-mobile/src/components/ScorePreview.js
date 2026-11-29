@@ -4,7 +4,7 @@ const {useState}=React;
 const {View,Text,ScrollView,useWindowDimensions}=require("react-native");
 const {S,C}=require("../styles");
 const {renderLines}=require("../score");
-const {parseSong}=require("../chords");
+const {sourceRows}=require("../chords");
 const {WebView}=require("react-native-webview");
 const {scoreHtml}=require("../web-score-html");
 const scoreAssets=require("../score-reader-assets");
@@ -22,7 +22,7 @@ function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0
  const html=React.useMemo(()=>{
   viewport.current=requestViewport(viewport.current,request);
   const current=viewport.current;
-  return scoreHtml(parseSong(value,0,true),current.font,{scrollDocument:true,mode:current.fitWidth?"width":"manual"},scoreAssets);
+  return scoreHtml(sourceRows(value).map(entry=>entry.row),current.font,{scrollDocument:true,mode:current.fitWidth?"width":"manual"},scoreAssets);
  },[value,request,interactive]);
  const source=React.useMemo(()=>({html:interactive?editorDocument(html):html}),[html,interactive]);
  React.useEffect(()=>setFailed(false),[html]);
@@ -33,7 +33,7 @@ function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0
    viewport.current=receiveViewport(previous,message);
    if(previous!==viewport.current)onZoom?.(viewport.current.font);
    if(!onPosition)return;
-   if(message.type==="chord-position")onPosition(message);else if(message.type==="chord-selected")onSelection?.(message);else if(message.type==="position-editor-ready")onReady?.(message.available===true);
+   if(message.type==="chord-position")onPosition(message);else if(message.type==="chord-selected"||message.type==="lyric-selected")onSelection?.(message);else if(message.type==="position-editor-ready")onReady?.(message.available===true);
   }catch(_){}
  }
  if(failed)return h(View,{style:frameStyle},h(Text,{style:S.note},"Vista previa simplificada: no permite verificar la alineación exacta."),h(ScrollView,{horizontal:true,nestedScrollEnabled:true},

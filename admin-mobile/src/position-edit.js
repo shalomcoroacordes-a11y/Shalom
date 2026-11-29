@@ -1,5 +1,5 @@
 "use strict";
-const {sourceRows,applyPosition,describePosition}=require("./chords");
+const {sourceRows,applyPosition,editChord,describePosition}=require("./chords");
 // This is an editor-only bridge over the canonical Inter reader. It uses
 // measured glyph positions and never modifies the saved song in the WebView.
 // Keep the source literal: Hermes may not retain Function.prototype.toString source.
@@ -17,4 +17,4 @@ function editorDocument(html){
  if(typeof html!=="string"||!html.endsWith("</body></html>"))throw Error("Documento musical inválido.");
  return html.slice(0,-14)+"<script>"+script+"</script></body></html>";
 }
-module.exports={sourceRows,applyPosition,describePosition,script,editorDocument};
+module.exports={sourceRows,applyPosition,editChord,describePosition,script,editorDocument};

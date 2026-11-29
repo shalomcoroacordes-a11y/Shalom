@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict");
-const {sourceRows,applyPosition,describePosition,script,editorDocument}=require("../src/position-edit");
+const {sourceRows,applyPosition,editChord,describePosition,script,editorDocument}=require("../src/position-edit");
 const source="[Verso]\r\nA   G\r\nUna frase\r\n\r\n[Coro]\r\n(D)Otra (Em)letra";
 assert.deepEqual(sourceRows(source).map(x=>x.sourceLine),[0,1,3,4,5]);
 const event={type:"chord-position",row:1,anchor:1,position:14};
@@ -66,3 +66,15 @@ browserEvents.touchstart(touch(40));browserEvents.touchmove(touch(60));browserEv
 assert.deepEqual(browserMessages,messages.slice(-2));
 controller.destroy();assert.ok(removed.includes("touchstart"));assert.ok(removed.includes("pointermove"));
 console.log("Visual editor: shared browser/native gesture and exact parser parity executed.");
+
+const plainSource="Una frase";
+const inserted=editChord(plainSource,{type:"add",row:0,position:4,chord:"Bb"});
+assert.equal(inserted,"Una (Bb)frase");
+assert.equal(editChord(inserted,{type:"replace",row:0,anchor:0,chord:"Em"}),"Una (Em)frase");
+assert.equal(editChord(inserted,{type:"remove",row:0,anchor:0}),plainSource);
+assert.equal(describePosition(plainSource,{row:0,position:4}),"Letra «f» · posición 5");
+const plain={...lyric,classList:{contains:n=>n==="score-plain"},parentElement:score};score.children.push(plain);
+const plainTouch=x=>({...touch(x),target:{closest:n=>n===".score-chord"?null:plain}});
+handlers.touchstart[0](plainTouch(40));handlers.touchend[0](plainTouch(40));
+assert.deepEqual(messages.at(-1),{type:"lyric-selected",row:1,position:4});
+console.log("Native visual editing: plain lyric selection, add, replace and remove verified.");

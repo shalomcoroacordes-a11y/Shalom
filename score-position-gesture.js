@@ -26,7 +26,7 @@
   return true;
  }
  function geometry(pair){
-  const lyric=pair.classList.contains("score-plain")?pair:pair.querySelector(".score-lyric"),node=lyric?.firstChild;
+  const lyric=pair.classList?.contains("score-plain")?pair:pair.querySelector(".score-lyric"),node=lyric?.firstChild;
   if(!node||node.nodeType!==3)return null;
   const text=node.textContent,range=doc.createRange(),origin=lyric.getBoundingClientRect().left;
   const probe=doc.createElement("span");probe.textContent="\u00a0";probe.style.display="inline-block";lyric.append(probe);

@@ -13,6 +13,7 @@ function tool(t,fn){return h(Pressable,{key:t,style:S.lyricTool,onPress:fn,acces
 function LyricsEditor({value,onChange,onOpenCues}){
  const {height}=useWindowDimensions(),insets=useSafeAreaInsets();
  const [full,setFull]=useState(false),[preview,setPreview]=useState(false),[positionMode,setPositionMode]=useState(false),[font,setFont]=useState(15),[fitWidth,setFitWidth]=useState(true);
+ const [inlineMusic,setInlineMusic]=useState(false);
  const selection=useRef({start:0,end:0}),actualZoom=useRef(15);
  const [viewRevision,setViewRevision]=useState(0);
  function fitScore(){setFitWidth(true);setViewRevision(n=>n+1);}
@@ -46,10 +47,12 @@ function LyricsEditor({value,onChange,onOpenCues}){
   onOpenCues?tool("＋ Indicación",()=>{setFull(false);onOpenCues();}):null,SECTIONS.map(s=>tool("＋ "+s,()=>insertSection(s))));}
  function resizeFont(delta){setFitWidth(false);const next=Math.max(10,Math.min(46,actualZoom.current+delta));actualZoom.current=next;setFont(next);setViewRevision(n=>n+1);}
  function header(){return h(View,{style:S.apart},
-  h(View,{style:{flex:1,gap:3}},text("Letra y acordes",S.section),text("Usa la vista previa para comprobar la posición real. Puedes escribir (G) justo antes de una sílaba.",S.note)),
-  h(View,{style:{gap:6}},tool("⤢  Ampliar",()=>{setFull(true);setPreview(false);setPositionMode(false);}),tool("Mover acordes",()=>{fitScore();setFull(true);setPreview(false);setPositionMode(true);})));
+  h(View,{style:{flex:1,gap:3}},text("Letra y acordes",S.section),text("Escribe o pega la letra, después coloca los acordes en el editor musical.",S.note)),
+  h(View,{style:{gap:6}},tool("⤢  Ampliar",()=>{setFull(true);setPreview(false);setPositionMode(inlineMusic);})));
  }
- return h(View,{style:{gap:10}},header(),toolbar(),editor(false),
+ return h(View,{style:{gap:10}},header(),
+  h(View,{style:{flexDirection:"row",gap:8}},tool("Letra",()=>setInlineMusic(false)),tool("Editor musical",()=>{fitScore();setInlineMusic(true);})),
+  inlineMusic?(full?null:h(PositionEditor,{value:content,font,fitWidth,viewRevision,onZoom:observeZoom,onChange,embedded:true})):h(View,{style:{gap:8}},toolbar(),editor(false)),
   h(View,{style:{flexDirection:"row",gap:8,justifyContent:"space-between",alignItems:"center"}},
    text(content.split("\n").length+" líneas",{...S.caption}),
    h(View,{style:{flexDirection:"row",gap:7}},tool("A−",()=>resizeFont(-1)),tool("A+",()=>resizeFont(1)))),
@@ -61,7 +64,7 @@ function LyricsEditor({value,onChange,onOpenCues}){
        h(View,{style:{gap:3,flex:1}},text("Editor de canto",S.section),text("Espacio amplio para trabajar con letra y acordes",S.caption)),
        tool("✓ Listo",()=>setFull(false))),
       h(View,{style:{flexDirection:"row",gap:8}},tool(preview||positionMode?"✎ Editar":"◉ Vista previa",()=>{if(positionMode){setPositionMode(false);setPreview(false);}else setPreview(p=>!p);}),
-       tool("Mover acordes",()=>{fitScore();setPreview(false);setPositionMode(p=>!p);}),
+       tool("Editor musical",()=>{fitScore();setPreview(false);setPositionMode(p=>!p);}),
        tool("A−",()=>resizeFont(-1)),tool("A+",()=>resizeFont(1))),
       preview||positionMode?h(View,{style:{flexDirection:"row",gap:8}},tool("Ajustar ancho",fitScore)):null,
       positionMode?null:toolbar(),
