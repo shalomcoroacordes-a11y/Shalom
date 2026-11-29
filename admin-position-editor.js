@@ -1,30 +1,38 @@
 /* Browser controller: draft-only edits using the canonical parser and shared gesture. */
 (function(root){
  const doc=root.document;
- async function open({source,onApply}){
+ async function mount(host,{source,onApply}){
   const chords=root.ShalomChords,reader=root.ShalomScoreReader,gestures=root.ShalomPositionGesture;
   if(!chords||!reader||!gestures)throw Error("El editor visual no está disponible.");
   if(!await reader.loadFont())throw Error("No se pudo cargar la tipografía del lector.");
-  const dialog=doc.createElement("dialog");
-  dialog.className="admin-position-dialog";
-  dialog.innerHTML='<div class="admin-position-head"><h2>Mover acordes</h2><button type="button" data-close class="song-btn secondary">Listo</button></div><p class="admin-note" data-status aria-live="polite">Selecciona un acorde y toca una letra o arrástralo.</p><div class="admin-position-score"></div><div class="admin-inline-actions"><button type="button" class="song-btn secondary" data-left>←</button><button type="button" class="song-btn secondary" data-right>→</button><button type="button" class="song-btn secondary" data-cancel>Cancelar</button><button type="button" class="song-btn" data-confirm>Confirmar posición</button><button type="button" class="song-btn secondary" data-undo>Deshacer</button></div>';
-  doc.body.append(dialog);
+  if(!host.isConnected)throw Error("El borrador cambió. Vuelve a abrir el editor.");
+  const dialog=host;
+  dialog.innerHTML='<div class="admin-position-head"><h2>Editor musical</h2><button type="button" data-close class="song-btn secondary">Listo</button></div><p class="admin-note" data-status aria-live="polite">Toca una letra para agregar un acorde, o selecciona uno existente para editarlo.</p><div class="admin-position-score"></div><div class="admin-chord-entry"><input data-symbol aria-label="Nombre del acorde" placeholder="Ej. Em, Bb, G/B" autocomplete="off"><button type="button" class="song-btn secondary" data-add>＋ Acorde</button><button type="button" class="song-btn secondary" data-replace>Cambiar</button><button type="button" class="song-btn secondary" data-remove>Eliminar</button><button type="button" class="song-btn secondary" data-clear>Seleccionar letra</button></div><div class="admin-inline-actions"><button type="button" class="song-btn secondary" data-left>←</button><button type="button" class="song-btn secondary" data-right>→</button><button type="button" class="song-btn secondary" data-cancel>Cancelar</button><button type="button" class="song-btn" data-confirm>Confirmar posición</button><button type="button" class="song-btn secondary" data-undo>Deshacer</button></div>';
+
   const panel=dialog.querySelector(".admin-position-score"),status=dialog.querySelector("[data-status]"),get=name=>dialog.querySelector("[data-"+name+"]");
   let value=source,pending=null,selection=null,undo=null,controller=null;
-  function controls(){get("left").disabled=!selection||!!pending;get("right").disabled=!selection||!!pending;get("cancel").disabled=!pending;get("confirm").disabled=!pending;get("undo").disabled=!undo||!!pending;}
+  function controls(){const note=selection?.type==="chord-selected";get("left").disabled=!note||!!pending;get("right").disabled=!note||!!pending;get("add").disabled=!selection||!!pending;get("replace").disabled=!note||!!pending;get("remove").disabled=!note||!!pending;get("symbol").disabled=!!pending;get("clear").disabled=!!pending;get("cancel").disabled=!pending;get("confirm").disabled=!pending;get("undo").disabled=!undo||!!pending;}
   function render(){controller?.clear();const top=panel.scrollTop,left=panel.scrollLeft;reader.render(panel,pending?.next??value);panel.scrollTop=top;panel.scrollLeft=left;controls();}
-  function propose(message){if(pending)return;try{const next=chords.applyPosition(value,message);if(next===value)return;pending={next,target:chords.describePosition(value,message)};status.textContent=pending.target+" · Comprueba antes de confirmar.";render();}catch(error){status.textContent=error.message;}}
-  function receive(message){if(pending)return false;if(message.type==="chord-selected"){selection=message;status.textContent="Acorde: "+message.chord+" · "+chords.describePosition(value,message);controls();}else if(message.type==="chord-position")propose(message);return true;}
+  function propose(message){if(pending)return;try{const next=message.type==="chord-position"?chords.applyPosition(value,message):chords.editChord(value,message);if(next===value)return;pending={next,target:chords.describePosition(value,message)};status.textContent=pending.target+" · Comprueba antes de confirmar.";render();}catch(error){status.textContent=error.message;}}
+  function receive(message){if(pending)return false;if(message.type==="chord-selected"||message.type==="lyric-selected"){selection=message;get("symbol").value=message.chord||"";status.textContent=(message.chord?"Acorde: "+message.chord+" · ":"")+chords.describePosition(value,message);controls();}else if(message.type==="chord-position")propose(message);return true;}
+  for(const type of ["add","replace","remove"])get(type).addEventListener("click",()=>selection&&propose({...selection,type,chord:get("symbol").value.trim()}));
+  get("symbol").addEventListener("keydown",event=>{if(event.key==="Enter")event.preventDefault();});
+  get("clear").addEventListener("click",()=>{controller?.clear();selection=null;get("symbol").value="";status.textContent="Toca una letra para colocar el acorde.";controls();});
   get("left").addEventListener("click",()=>selection&&propose({...selection,type:"chord-position",position:Math.max(0,selection.position-1)}));
   get("right").addEventListener("click",()=>selection&&propose({...selection,type:"chord-position",position:selection.position+1}));
   get("cancel").addEventListener("click",()=>{pending=null;selection=null;status.textContent="Movimiento cancelado.";render();});
   get("confirm").addEventListener("click",()=>{if(!pending)return;try{onApply(pending.next,value);undo=value;value=pending.next;pending=null;selection=null;status.textContent="Posición confirmada en el borrador.";render();}catch(error){status.textContent=error.message;}});
   get("undo").addEventListener("click",()=>{if(undo===null||pending)return;try{onApply(undo,value);value=undo;undo=null;selection=null;status.textContent="Movimiento deshecho.";render();}catch(error){status.textContent=error.message;}});
-  get("close").addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("close",()=>{controller?.destroy();dialog.remove();},{once:true});
-  dialog.showModal();
   controller=gestures.mount(panel,receive,dialog);
   render();
+  return {destroy(){controller?.destroy();dialog.replaceChildren();}};
  }
- root.ShalomAdminChordEditor=Object.freeze({open});
+ async function open(options){
+  const dialog=doc.createElement("dialog");dialog.className="admin-position-dialog";doc.body.append(dialog);
+  dialog.showModal();let session;
+  try{session=await mount(dialog,options);}catch(error){dialog.close();dialog.remove();throw error;}
+  dialog.querySelector("[data-close]").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("close",()=>{session.destroy();dialog.remove();},{once:true});
+ }
+ root.ShalomAdminChordEditor=Object.freeze({open,mount});
 })(window);

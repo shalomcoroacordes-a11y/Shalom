@@ -122,6 +122,24 @@
   move(4);get("close").click();
   await new Promise(resolve=>setTimeout(resolve,50));
   assert(saved===source&&writes===2&&!dialog.isConnected,"Close discards pending move and removes controller");
+  // In-place editor: add a chord to plain lyrics and change/remove it.
+  const host=document.createElement("div");document.body.append(host);
+  let draft="Una frase",edits=0;
+  const session=await ShalomAdminChordEditor.mount(host,{source:draft,onApply(next,previous){assert(previous===draft,"Current draft only");draft=next;edits++;}});
+  const control=name=>host.querySelector("[data-"+name+"]");
+  const plain=host.querySelector(".score-plain"),range=document.createRange();range.setStart(plain.firstChild,4);range.collapse(true);
+  const x=range.getBoundingClientRect().left,y=plain.getBoundingClientRect().top+2;
+  touch(plain,"touchstart",x,y);touch(plain,"touchend",x,y);
+  assert(!control("add").disabled,"Plain lyric can receive first chord");
+  control("symbol").value="Bb";control("add").click();
+  assert(draft==="Una frase"&&edits===0,"Add is pending");control("confirm").click();
+  assert(draft==="Una (Bb)frase"&&edits===1,"Add exact lyric anchor");
+  function selectFirst(){const n=host.querySelector(".score-chord"),r=n.getBoundingClientRect();touch(n,"touchstart",r.left+1,r.top+1);touch(n,"touchend",r.left+1,r.top+1);}
+  selectFirst();control("symbol").value="Em";control("replace").click();control("confirm").click();
+  assert(draft==="Una (Em)frase"&&edits===2,"Replace keeps exact anchor");
+  selectFirst();control("remove").click();control("confirm").click();
+  assert(draft==="Una frase"&&edits===3,"Remove preserves all lyric");
+  session.destroy();host.remove();
   report.dataset.status="pass";report.textContent="PASS: real browser Inter anchors, Studio identities and draft-only position editor";
  }catch(e){report.dataset.status="fail";report.textContent="FAIL: "+e.message;}
 })();

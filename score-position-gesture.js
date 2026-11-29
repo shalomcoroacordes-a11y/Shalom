@@ -13,7 +13,7 @@
  }
 
  const chordNote=e=>e.target.closest?.(".score-chord");
- const pairOf=e=>e.target.closest?.(".score-pair");
+ const pairOf=e=>e.target.closest?.(".score-pair,.score-plain");
  function clear(){hideGuide();if(selected)selected.note.classList.remove("position-selected");selected=null;}
  function choose(note){
   const pair=note.closest(".score-pair"),score=pair?.parentElement;
@@ -26,7 +26,7 @@
   return true;
  }
  function geometry(pair){
-  const lyric=pair.querySelector(".score-lyric"),node=lyric.firstChild;
+  const lyric=pair.classList.contains("score-plain")?pair:pair.querySelector(".score-lyric"),node=lyric?.firstChild;
   if(!node||node.nodeType!==3)return null;
   const text=node.textContent,range=doc.createRange(),origin=lyric.getBoundingClientRect().left;
   const probe=doc.createElement("span");probe.textContent="\u00a0";probe.style.display="inline-block";lyric.append(probe);
@@ -64,7 +64,7 @@
   else if(ghost){ghost.remove();ghost=null;}
   shownPosition=position;showGhost=moving;
  }
- function redraw(){if(selected&&shownPosition!==null)drawGuide(shownPosition,showGhost);}
+ function redraw(){if(selected&&shownPosition!==null)drawGuide(shownPosition,showGhost);else if(target)hideGuide();}
  listen(scope,"scroll",redraw,true);
  listen(root,"resize",redraw);
  function send(x){
@@ -73,6 +73,18 @@
   drawGuide(position,false);
   post({type:"chord-position",row,anchor,position});
  }
+ function chooseLyric(pair,x){
+  if(!pair||!pair.parentElement?.classList.contains("score-proportional"))return;
+  const g=geometry(pair);if(!g)return;
+  clear();
+  const row=Array.from(pair.parentElement.children).indexOf(pair),position=atX(pair,x);
+  const px=position>=g.text.length?g.end+(position-g.text.length)*g.space:g.point(position);
+  const rect=g.lyric.getBoundingClientRect();
+  const next=Array.from(g.text.slice(position))[0]||"";
+  target=doc.createElement("span");target.className="position-target";target.setAttribute("aria-hidden","true");
+  Object.assign(target.style,{left:px+"px",top:rect.top+"px",width:(next?Math.max(2,g.point(position+next.length)-px):2)+"px",height:rect.height+"px"});overlayRoot.append(target);
+  post({type:"lyric-selected",row,position});
+ }
  function stop(e){if(e.cancelable)e.preventDefault();e.stopPropagation();}
  // Capture native touch events before the horizontal scroll container.
  // Two-finger zoom remains owned by the common score reader.
@@ -80,7 +92,7 @@
   if(e.touches.length!==1){drag=null;hideGuide();return;}
   const t=e.changedTouches[0],note=chordNote(e);
   if(note&&choose(note)){drag={id:t.identifier,x:t.clientX,y:t.clientY,tap:false};stop(e);}
-  else if(selected&&pairOf(e)===selected.pair)drag={id:t.identifier,x:t.clientX,y:t.clientY,tap:true};
+  else if(pairOf(e))drag={id:t.identifier,x:t.clientX,y:t.clientY,tap:true,pair:pairOf(e)};
   else drag=null;
  },{capture:true,passive:false});
  listen(scope,"touchmove",e=>{
@@ -92,7 +104,7 @@
   const t=Array.from(e.changedTouches).find(t=>t.identifier===drag.id);
   if(!t)return;
   const d=drag;drag=null;
-  if(d.tap){if(Math.hypot(t.clientX-d.x,t.clientY-d.y)<9){stop(e);send(t.clientX);}return;}
+  if(d.tap){if(Math.hypot(t.clientX-d.x,t.clientY-d.y)<9){stop(e);if(selected&&d.pair===selected.pair)send(t.clientX);else chooseLyric(d.pair,t.clientX);}return;}
   stop(e);
   if(selected&&Math.hypot(t.clientX-d.x,t.clientY-d.y)>5)send(t.clientX);
  },{capture:true,passive:false});
@@ -102,7 +114,7 @@
   if(e.pointerType==="touch")return;
   const note=chordNote(e);
   if(note&&choose(note)){drag={id:e.pointerId,x:e.clientX,y:e.clientY};note.setPointerCapture?.(e.pointerId);stop(e);}
-  else if(selected&&pairOf(e)===selected.pair)send(e.clientX);
+  else if(pairOf(e)){if(selected&&pairOf(e)===selected.pair)send(e.clientX);else chooseLyric(pairOf(e),e.clientX);}
  });
  listen(scope,"pointermove",e=>{if(e.pointerType!=="touch"&&drag?.id===e.pointerId&&selected)drawGuide(atX(selected.pair,e.clientX),true);});
  listen(scope,"pointerup",e=>{
