@@ -109,9 +109,11 @@ function createChordParser() {
     if(candidate?.kind!=="chords"||!candidate.anchors[anchorIndex])throw new RangeError("Unknown chord");
     const stacked=candidate.layout==="stacked",lyric=candidate.lyricLine;
     if(first.includes("\t")||(stacked&&next.includes("\t")))throw new Error("Review tabbed notation before editing");
-    if(position>lyric.length)throw new RangeError("Position outside lyric");
-    if(position>0&&position<lyric.length&&/[\uD800-\uDBFF]/.test(lyric[position-1])&&/[\uDC00-\uDFFF]/.test(lyric[position]))throw new RangeError("Position splits a character");
+    // Positions beyond the final character encode deliberate instrumental space.
+    // Keep an existing distant anchor unchanged; bound newly requested padding.
     if(candidate.anchors[anchorIndex].position===position)return source;
+    if(position>lyric.length+128)throw new RangeError("Position outside lyric and free space");
+    if(position>0&&position<lyric.length&&/[\uD800-\uDBFF]/.test(lyric[position-1])&&/[\uDC00-\uDFFF]/.test(lyric[position]))throw new RangeError("Position splits a character");
     const anchors=candidate.anchors.map((a,i)=>i===anchorIndex?{...a,position}:a).sort((a,b)=>a.position-b.position);
     let upper="",lower="",cursor=0;
     for(const a of anchors){

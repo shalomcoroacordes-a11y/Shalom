@@ -23,3 +23,13 @@ assert.throws(()=>web.moveChord(original,1,1,999),/outside lyric/);
 assert.throws(()=>web.moveChord("A\tG\nUna frase",0,0,1),/tabbed notation/);
 assert.throws(()=>web.moveChord("(A)🎵",0,0,1),/splits a character/);
 console.log("Chord editing preserves source, original chord names, unrelated anchors and post-lyric positions.");
+
+const freeSource="[Verso]\nA   G\nUna frase\n\n[Intermedio]\nC   D   Em";
+const freeMoved=web.moveChord(freeSource,1,1,15);
+assert.equal(freeMoved,"[Verso]\n               G\n(A)Una frase\n\n[Intermedio]\nC   D   Em");
+assert.deepEqual(web.parseRows(freeMoved,c=>c,true)[1].anchors,[{position:0,chord:"A"},{position:15,chord:"G"}]);
+assert.deepEqual(native.parseSong(freeMoved,2,true)[1].anchors,[{position:0,chord:"B"},{position:15,chord:"A"}]);
+assert.equal(native.moveChord(freeMoved,1,1,9),"[Verso]\n(A)Una frase(G)\n\n[Intermedio]\nC   D   Em");
+assert.deepEqual(web.parseRows(freeMoved,c=>c,true).at(-1),web.parseRows(freeSource,c=>c,true).at(-1));
+assert.throws(()=>web.moveChord("A             Em   G\nUna frase",0,2,15),/overlapping/);
+console.log("Free positions after lyrics and independent instrumental rows preserved.");
