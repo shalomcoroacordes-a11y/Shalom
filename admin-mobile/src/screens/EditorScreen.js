@@ -13,14 +13,15 @@ function EditorScreen({form,selectedType,section,update,adminBack,setSection,lis
   if(!form)return null;
   const specs=FIELDS[selectedType]||[];
   const song=selectedType==="songs";
-  const available= song && section==="Datos"?specs.filter(x=>!["lyrics","links","capos"].includes(x[0])):
+  const available= song && section==="Datos"?specs.filter(x=>!["lyrics","links","capos","collaborator_ids"].includes(x[0])):
+    song&&section==="Colaboradores"?specs.filter(x=>x[0]==="collaborator_ids"):
     song&&section==="Letra"?specs.filter(x=>x[0]==="lyrics"):
     song&&section==="Capos"?specs.filter(x=>x[0]==="capos"):
     song&&section==="Enlaces"?specs.filter(x=>x[0]==="links"):song?[]:specs;
   const lyricPublication=studioStatus?.arrangement?.k==="lyrics",musicalArrangement=(studioStatus?.draft||studioStatus?.arrangement),hasMusic=!!musicalArrangement&&musicalArrangement.k!=="lyrics";
   return h(View,{style:{gap:14}},
    h(View,{style:S.apart},h(View,null,txt("Editar "+(TITLES[selectedType]||selectedType),S.kicker),txt(form.title||form.name||"Nuevo contenido",S.section)),button("Volver",adminBack,"secondary")),
-   song?wrapChips(["Datos","Letra","Capos","Enlaces","Vista previa"].map(x=>[x,x]),section,setSection):null,
+   song?wrapChips(["Datos","Colaboradores","Letra","Capos","Enlaces","Vista previa"].map(x=>[x,x]),section,setSection):null,
    section==="Vista previa"&&song?h(View,{style:S.preview},
     txt(form.title||"Canto sin título",S.section),
     txt("TONO "+(form.tone||"—")+" · CAPO "+(form.capo_position||0),S.caption),

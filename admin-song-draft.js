@@ -41,5 +41,11 @@
       category_ids: Array.isArray(draft.category_ids) ? draft.category_ids : [draft.category_id].filter(Boolean)
     });
   }
-  window.ShalomAdminSongDraft = Object.freeze({fromSong, capture});
+  // Do not discard a selected artist because it is filtered or absent from the loaded catalog.
+  function mergeCollaborators(previous,choices,principal){
+    const states=new Map(choices.map(choice=>[id(choice.id),!!choice.checked]));
+    const result=[...(previous||[]).map(id).filter(key=>!states.has(key)||states.get(key)),...choices.filter(choice=>choice.checked).map(choice=>id(choice.id))];
+    return [...new Set(result)].filter(key=>key&&key!==id(principal));
+  }
+  window.ShalomAdminSongDraft = Object.freeze({fromSong, capture, mergeCollaborators});
 })();

@@ -4,3 +4,5 @@
 .admin-position-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.admin-position-head h2{margin:0}
 .admin-position-score{overflow:auto;max-height:60dvh;min-height:180px;padding:10px;background:var(--card-soft);border-radius:10px;font-size:16px;margin:12px 0}
 .admin-position-dialog .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.admin-position-dialog button:disabled{opacity:.45;cursor:default}
+
+.admin-collaborators{border:1px solid var(--border);border-radius:10px;padding:10px 12px}.admin-collaborators summary{cursor:pointer;font-weight:600}.admin-collaborators summary span{float:right;color:var(--muted)}.admin-collaborators[open] summary{margin-bottom:10px}.admin-collaborators [hidden]{display:none!important}.admin-collaborators .admin-check-list{margin-top:8px}
