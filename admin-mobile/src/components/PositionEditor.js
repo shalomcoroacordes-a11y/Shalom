@@ -3,7 +3,7 @@ const React=require("react");
 const {View,Text,Pressable}=require("react-native");
 const {S,C}=require("../styles");
 const ScorePreview=require("./ScorePreview");
-const {applyPosition}=require("../position-edit");
+const {applyPosition,describePosition}=require("../position-edit");
 const h=React.createElement;
 function action(label,onPress){return h(Pressable,{style:S.lyricTool,onPress,accessibilityRole:"button"},h(Text,{style:{color:C.text,fontWeight:"700",fontSize:12}},label));}
 function PositionEditor({value,font,fitWidth,onChange}){
@@ -17,7 +17,7 @@ function PositionEditor({value,font,fitWidth,onChange}){
   if(active)return;
   try{
    const next=applyPosition(value,message);setError("");
-   if(next!==value)setPending({before:value,next});
+   if(next!==value)setPending({before:value,next,target:describePosition(value,message)});
   }catch(e){setError(e.message);}
  }
  function confirm(){
@@ -27,9 +27,9 @@ function PositionEditor({value,font,fitWidth,onChange}){
  }
  function revert(){if(undo?.after===value){onChange(undo.before);setUndo(null);setPending(null);}}
  return h(View,{style:{flex:1,gap:8}},
-  h(Text,{style:S.note},active?"Comprueba la nueva posición antes de confirmar.":"Toca un acorde y luego la letra, o deslízalo. También puedes colocarlo después de la frase."),
+  h(Text,{style:S.note},active?active.target+" · Comprueba antes de confirmar.":"Toca un acorde y luego la letra, o deslízalo. También puedes colocarlo después de la frase."),
   h(ScorePreview,{key:attempt,value:active?.next??value,font,fitWidth,onPosition:active?undefined:propose,onSelection:message=>setSelection({...message,source:value}),onReady:available=>{setReady(available?true:"timeout");setError(available?"":"No se pudo conectar el lector proporcional. Pulsa Reintentar.");}}),
-  !active&&chosen?h(View,{style:{flexDirection:"row",alignItems:"center",gap:8,justifyContent:"space-between"}},h(Text,{style:S.note},"Acorde: "+chosen.chord),action("←",()=>propose({...chosen,type:"chord-position",position:Math.max(0,chosen.position-1)})),action("→",()=>propose({...chosen,type:"chord-position",position:chosen.position+1}))):null,
+  !active&&chosen?h(View,{style:{flexDirection:"row",alignItems:"center",gap:8,justifyContent:"space-between"}},h(Text,{style:S.note},"Acorde: "+chosen.chord+" · "+describePosition(value,chosen)),action("←",()=>propose({...chosen,type:"chord-position",position:Math.max(0,chosen.position-1)})),action("→",()=>propose({...chosen,type:"chord-position",position:chosen.position+1}))):null,
   !ready&&!active?h(Text,{style:S.note},"Preparando controles del editor visual…"):null,
   error?h(Text,{style:S.error},error):null,
   ready==="timeout"&&!active?action("Reintentar",()=>{setSelection(null);setReady(false);setError("");setAttempt(n=>n+1);}):null,
