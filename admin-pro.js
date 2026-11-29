@@ -351,7 +351,7 @@ function apBindSongs() {
       const current=++generation;musicTab.disabled=true;lyricsEditor.hidden=true;host.hidden=false;
       lyricsTab.setAttribute("aria-pressed","false");musicTab.setAttribute("aria-pressed","true");
       try{
-        const session=await window.ShalomAdminChordEditor.mount(host,options());
+        const session=await window.ShalomAdminChordEditor.mount(host,{...options(),isCurrent:()=>current===generation&&!host.hidden&&lyricsEditor.isConnected});
         if(current!==generation||!host.isConnected){session.destroy();return;}
         apMusicalSession=session;host.querySelector("[data-close]").addEventListener("click",showLyrics);
       }catch(error){if(current===generation&&host.isConnected){showLyrics();apNote(error.message,true);}}

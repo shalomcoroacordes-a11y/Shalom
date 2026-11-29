@@ -145,7 +145,20 @@
   control("undo").click();assert(draft==="Una (Em)frase"&&edits===4,"Undo survives expansion");
   control("expand").click();await new Promise(resolve=>setTimeout(resolve,50));
   assert(!expanded.isConnected&&host.isConnected&&draft==="Una (Em)frase","Reducing preserves edited draft");
+  // A pending edit survives expand and reduce without changing the draft.
+  selectFirst();control("symbol").value="Dm";control("replace").click();
+  assert(!control("confirm").disabled&&draft==="Una (Em)frase","Replacement pending");
+  control("expand").click();assert(!control("confirm").disabled&&draft==="Una (Em)frase","Expand does not commit pending edit");
+  control("expand").click();await new Promise(resolve=>setTimeout(resolve,50));
+  assert(!control("confirm").disabled&&draft==="Una (Em)frase"&&edits===4,"Reduce preserves pending edit");
+  control("confirm").click();assert(draft==="Una (Dm)frase"&&edits===5,"Confirm after reducing writes once");
   session.destroy();host.remove();
+  // A delayed font response cannot mount an obsolete tab over a new session.
+  const stale=document.createElement("div");stale.textContent="Sesión actual";document.body.append(stale);
+  let staleRejected=false;
+  try{await ShalomAdminChordEditor.mount(stale,{source:"Otro canto",onApply(){throw Error("Unexpected write");},isCurrent:()=>false});}catch(e){staleRejected=true;}
+  assert(staleRejected&&stale.textContent==="Sesión actual","Stale mount preserves existing host");
+  stale.remove();
   report.dataset.status="pass";report.textContent="PASS: real browser Inter anchors, Studio identities and draft-only position editor";
  }catch(e){report.dataset.status="fail";report.textContent="FAIL: "+e.message;}
 })();

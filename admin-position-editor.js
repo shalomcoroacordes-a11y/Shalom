@@ -1,11 +1,11 @@
 /* Browser controller: draft-only edits using the canonical parser and shared gesture. */
 (function(root){
  const doc=root.document;
- async function mount(host,{source,onApply}){
+ async function mount(host,{source,onApply,isCurrent=()=>true}){
   const chords=root.ShalomChords,reader=root.ShalomScoreReader,gestures=root.ShalomPositionGesture;
   if(!chords||!reader||!gestures)throw Error("El editor visual no está disponible.");
   if(!await reader.loadFont())throw Error("No se pudo cargar la tipografía del lector.");
-  if(!host.isConnected)throw Error("El borrador cambió. Vuelve a abrir el editor.");
+  if(!host.isConnected||!isCurrent())throw Error("El borrador cambió. Vuelve a abrir el editor.");
   const dialog=host;
   dialog.innerHTML='<div class="admin-position-head"><h2>Editor musical</h2><div class="admin-position-head-actions"><button type="button" data-expand class="song-btn secondary" aria-expanded="false">⤢ Ampliar</button><button type="button" data-close class="song-btn secondary">Listo</button></div></div><p class="admin-note" data-status aria-live="polite">Toca una letra para agregar un acorde, o selecciona uno existente para editarlo.</p><div class="admin-position-score"></div><div class="admin-chord-entry"><input data-symbol aria-label="Nombre del acorde" placeholder="Ej. Em, Bb, G/B" autocomplete="off"><button type="button" class="song-btn secondary" data-add>＋ Acorde</button><button type="button" class="song-btn secondary" data-replace>Cambiar</button><button type="button" class="song-btn secondary" data-remove>Eliminar</button><button type="button" class="song-btn secondary" data-clear>Seleccionar letra</button></div><div class="admin-inline-actions"><button type="button" class="song-btn secondary" data-left>←</button><button type="button" class="song-btn secondary" data-right>→</button><button type="button" class="song-btn secondary" data-cancel>Cancelar</button><button type="button" class="song-btn" data-confirm>Confirmar posición</button><button type="button" class="song-btn secondary" data-undo>Deshacer</button></div>';
 
