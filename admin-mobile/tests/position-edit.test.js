@@ -23,7 +23,8 @@ console.log("Visual position bridge: canonical source mapping and safe draft-onl
 const handlers={},messages=[],timers=[],overlays=[];
 let scoreReady=false,bridgeReady=false;
 const docMock={body:{append(el){overlays.push(el);}},head:{append(){}},createElement(){return{};},querySelector(){return scoreReady?{}:null;},addEventListener(type,fn){(handlers[type]||=[]).push(fn);}};
-const win={addEventListener(){},getComputedStyle(){return{fontSize:"15px"};},setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},get ReactNativeWebView(){return bridgeReady?{postMessage(value){messages.push(JSON.parse(value));}}:undefined;}};
+docMock.body.addEventListener=docMock.addEventListener;
+const win={document:docMock,addEventListener(){},getComputedStyle(){return{fontSize:"15px"};},setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},get ReactNativeWebView(){return bridgeReady?{postMessage(value){messages.push(JSON.parse(value));}}:undefined;}};
 const run=new Function("window","document",script);
 run(win,docMock);
 assert.equal(messages.length,0);
@@ -51,4 +52,17 @@ assert.deepEqual(messages.at(-1),{type:"chord-position",row:0,anchor:0,position:
 assert.equal(describePosition(source,event),"Posición libre · 5 espacios después de la letra");
 assert.equal(describePosition(source,{...event,position:4}),"Letra «f» · posición 5");
 assert.equal(describePosition(source,{...event,position:9}),"Final de la frase");
-console.log("Visual editor: delayed native bridge, idempotent readiness, measured character guide and touch drag executed.");
+const webParser=require("../../song-chords");
+for(const position of [0,1,4,9,14]){
+ const request={...event,position};
+ assert.equal(applyPosition(source,request),webParser.applyPosition(source,request));
+ assert.equal(describePosition(source,request),webParser.describePosition(source,request));
+}
+// Same gesture implementation mounted directly in a browser panel.
+const browserEvents={},browserMessages=[],removed=[];
+const panel={addEventListener(type,fn){browserEvents[type]=fn;},removeEventListener(type){removed.push(type);},classList:{add(){},remove(){}}};
+const controller=win.ShalomPositionGesture.mount(panel,m=>browserMessages.push(m),docMock.body);
+browserEvents.touchstart(touch(40));browserEvents.touchmove(touch(60));browserEvents.touchend(touch(60));
+assert.deepEqual(browserMessages,messages.slice(-2));
+controller.destroy();assert.ok(removed.includes("touchstart"));assert.ok(removed.includes("pointermove"));
+console.log("Visual editor: shared browser/native gesture and exact parser parity executed.");
