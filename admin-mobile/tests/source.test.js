@@ -73,6 +73,8 @@ assert.match(app,/api\.remove\(type,record\.id\|\|record\.content_key,owner\)/);
 // Both Admin previews must use the very same proportional reader, not a column-only renderer.
 const scorePreview=fs.readFileSync("src/components/ScorePreview.js","utf8");
 assert.match(editorScreen,/h\(ScorePreview,\{value:form\.lyrics,embedded:true\}\)/);
-assert.match(lyrics,/h\(ScorePreview,\{value:content,font\}\)/);
-assert.match(scorePreview,/scoreHtml\(parseSong\(value,0,true\),font,\{scrollDocument:true\},scoreAssets\)/);
+assert.match(lyrics,/h\(ScorePreview,\{value:content,font,fitWidth\}\)/);
+assert.match(lyrics,/h\(PositionEditor,\{value:content,font,fitWidth,onChange\}\)/);
+assert.match(scorePreview,/scoreHtml\(parseSong\(value,0,true\),font,\{scrollDocument:true,mode:fitWidth\?"width":"manual"\},scoreAssets\)/);
+assert.match(scorePreview,/interactive\?editorDocument\(html\):html/);
 assert.doesNotMatch(editorScreen,/renderLines\(/);
