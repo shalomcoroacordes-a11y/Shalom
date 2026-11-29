@@ -202,6 +202,7 @@ jobs:
         run: |
           node tests/admin-song-publication.cjs
           node tests/studio-position-publication.cjs
+          node tests/chord-position-roundtrip.cjs
 
       - name: Verify legacy admin cleanup and active dependencies
         run: node tests/legacy-admin-cleanup-regression.cjs

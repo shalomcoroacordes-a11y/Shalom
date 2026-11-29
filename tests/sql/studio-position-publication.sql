@@ -56,3 +56,16 @@ do $check$begin
  if has_function_privilege('anon','public.admin_publish_song_with_studio_positions(jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,timestamptz,timestamptz,jsonb,jsonb)','EXECUTE') then raise exception 'anonymous execute exposed';end if;
 end$check$;
 \echo 'Studio position publication: rollback, stale revision rejection, unchanged rhythm, history and atomic rebind.'
+
+-- A legacy song without Studio must also save the exact new notation.
+insert into public.songs values('10000000-0000-4000-8000-000000000021','Synthetic legacy positions',E'A                      Em    A7\nUna frase de prueba bonita','A',0,null,'2026-11-20 12:00:00+00');
+set role authenticated;
+do $check$
+declare sid uuid:='10000000-0000-4000-8000-000000000021';result jsonb;expected text:=E'(A)Una frase(Em) de prue(A7)ba bonita';
+begin
+ result:=public.admin_publish_song_with_studio_positions(jsonb_build_object('id',sid,'lyrics',expected),'[]','[]','[]','[]','[]','2026-11-20 12:00:00+00',null,null,null);
+ if not exists(select 1 from public.songs where id=sid and lyrics=expected and updated_at=(result->>'updated_at')::timestamptz) then raise exception 'legacy anchor round trip failed';end if;
+ if exists(select 1 from public.song_studio_arrangements where song_id=sid) then raise exception 'unexpected new arrangement';end if;
+end$check$;
+reset role;
+\echo 'Legacy song without Studio: exact notation and new revision persisted.'
