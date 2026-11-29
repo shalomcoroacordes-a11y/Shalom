@@ -1,0 +1,6 @@
+/* Editor modal owns its layout; the normal Admin preview is unchanged. */
+.admin-position-dialog{width:min(680px,calc(100% - 24px));max-height:90dvh;box-sizing:border-box;border:1px solid var(--border);border-radius:16px;padding:18px;background:var(--card);color:var(--text);overflow:auto}
+.admin-position-dialog::backdrop{background:#0009}
+.admin-position-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.admin-position-head h2{margin:0}
+.admin-position-score{overflow:auto;max-height:60dvh;min-height:180px;padding:10px;background:var(--card-soft);border-radius:10px;font-size:16px;margin:12px 0}
+.admin-position-dialog .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.admin-position-dialog button:disabled{opacity:.45;cursor:default}

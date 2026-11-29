@@ -328,6 +328,17 @@ function apBindSongs() {
 
   form?.addEventListener("input", (event) => { if (event.target.name !== "collaborator_query") apCaptureSongDraft(); if (event.target.id === "songLyricsField") { apRememberEditorPosition(); apUpdatePreview(); } });
   const lyricsEditor = ap$("#songLyricsField");
+  if (lyricsEditor && window.ShalomAdminChordEditor) {
+    const move=document.createElement("button");
+    move.type="button";move.className="song-btn secondary";move.textContent="Mover acordes";
+    lyricsEditor.insertAdjacentElement("beforebegin",move);
+    move.addEventListener("click",async()=>{move.disabled=true;try{
+      await window.ShalomAdminChordEditor.open({source:lyricsEditor.value,onApply:(next,previous)=>{
+        if(!lyricsEditor.isConnected||lyricsEditor.value!==previous)throw Error("El borrador cambió. Vuelve a abrir el editor.");
+        lyricsEditor.value=next;apCaptureSongDraft();apUpdatePreview();
+      }});
+    }catch(error){apNote(error.message,true);}finally{move.disabled=false;}});
+  }
   ["scroll", "click", "keyup", "select"].forEach((type) => lyricsEditor?.addEventListener(type, apRememberEditorPosition, type === "scroll" ? { passive: true } : false));
   apRestoreEditorPosition();
   ap$("#songMainArtist")?.addEventListener("change", () => { apCaptureSongDraft(); AP.draft.collaborators = (AP.draft.collaborators || []).filter((id) => apId(id) !== apId(AP.draft.main_artist_id)); AP.draft.album_id = ""; apRenderView(); });
