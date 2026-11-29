@@ -97,7 +97,9 @@ function interaction(){
   const d=drag;drag=null;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)send(e.clientX);
  });
  doc.addEventListener("pointercancel",e=>{if(e.pointerType!=="touch")drag=null;});
- post({type:"position-editor-ready"});
+ const notifyReady=()=>requestAnimationFrame(()=>post({type:"position-editor-ready",available:!!doc.querySelector(".score-proportional")}));
+ if(window.ShalomScoreReader)window.ShalomScoreReader.loadFont().then(notifyReady,notifyReady);
+ else notifyReady();
 }
 const script="("+interaction.toString()+")();true;";
 // The script is static, never constructed from song lyrics. Include it in the
