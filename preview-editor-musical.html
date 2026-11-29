@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHALOM · Editor musical de prueba</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net https://raw.githubusercontent.com file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+@font-face{font-family:Inter;src:url("./assets/fonts/InterVariable.woff2") format("woff2"),url("https://cdn.jsdelivr.net/gh/shalomcoroacordes-a11y/Shalom@5e53467640dc3f77a337384c85e0538ed96273a8/assets/fonts/InterVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--card:#161c1b;--card-soft:#111715;--text:#ecf1ee;--muted:#a9b5af;--border:#35453e;--gold:#69cba7}
+*{box-sizing:border-box}body{background:#0d1210;color:var(--text);font-family:Inter,system-ui,sans-serif;margin:0;padding:20px 16px 40px}main{max-width:760px;margin:auto}
+header{display:flex;align-items:center;gap:12px;margin:0 0 20px}header b{font-size:20px}header small{display:block;color:var(--muted);font-size:12px}
+h1{font-size:25px;margin:12px 0}h2{font-size:17px}label{display:block;font-size:13px;font-weight:600;margin:14px 0 8px}input,textarea,select,button{font:inherit;color:inherit}input,textarea,select{background:#111715;border:1px solid var(--border);border-radius:9px;padding:11px;width:100%}textarea{min-height:260px;resize:vertical;font-family:monospace;line-height:1.6}
+.song-btn{background:#69cba7;color:#102119;border:1px solid #69cba7;padding:10px 13px;border-radius:9px;font-weight:600;cursor:pointer}.song-btn.secondary{color:var(--text);background:#202a25;border-color:var(--border)}.song-btn:disabled{opacity:.4}.admin-note,small{color:var(--muted);font-size:13px;line-height:1.5}.tag{display:inline-block;border:1px solid var(--border);border-radius:30px;padding:4px 9px;font-size:11px;color:var(--muted)}.admin-musical-tabs{margin:12px 0}.admin-check-list label{display:flex;gap:9px;align-items:center;font-weight:400}.admin-check-list input{width:auto;accent-color:#69cba7}
+[hidden]{display:none!important}section{border-top:1px solid var(--border);padding-top:15px;margin-top:20px}.notice{padding:11px 0;color:var(--muted);font-size:12px}
+/* Propietario del diseño del lector proporcional. El editor de columnas no usa este componente. */
+.score-proportional {
+  font-family: Inter, sans-serif !important;
+  font-weight: 400;
+  font-optical-sizing: none;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-align: left;
+  direction: ltr;
+  white-space: pre;
+  width: max-content;
+  min-width: 100%;
+}
+.score-proportional .score-pair {
+  display: block;
+  width: max-content;
+  margin: 0 0 .55em;
+  break-inside: avoid;
+}
+.score-proportional .score-lyric, .score-proportional .score-plain {
+  font: inherit;
+  white-space: pre;
+  width: max-content;
+}
+.score-proportional .score-chords {
+  position: relative;
+  font: inherit;
+  white-space: pre;
+}
+.score-proportional .score-chord {
+  position: absolute;
+  font: inherit;
+  font-weight: 700;
+  color: var(--gold, #69cba7);
+  line-height: 1.16;
+}
+.score-proportional .score-section, .score-proportional .score-instrumental {
+  font-weight: 600;
+  color: var(--gold, #69cba7);
+}
+.score-proportional .score-section { margin: 1em 0 .4em; }
+.score-proportional .score-instrumental { font-weight: 700; }
+.score-proportional .score-empty { height: 1.4em; }
+.score-proportional .score-space-probe { display: inline-block; width: auto; }
+/* Ocultar sin perder las medidas al cambiar de tono mientras no hay acordes visibles. */
+body.song-hide-chords .score-proportional .score-chords { visibility: hidden; height: 0 !important; overflow: hidden; }
+body.song-hide-chords .score-proportional .score-instrumental { display: none; }
+@media print {
+  .score-proportional { overflow: visible; color: #111; }
+  .score-proportional .score-chord,
+  .score-proportional .score-section,
+  .score-proportional .score-instrumental { color: #111; }
+}
+
+/* Editor modal owns its layout; the normal Admin preview is unchanged. */
+.admin-position-dialog{width:min(680px,calc(100% - 24px));max-height:90dvh;box-sizing:border-box;border:1px solid var(--border);border-radius:16px;padding:18px;background:var(--card);color:var(--text);overflow:auto}
+.admin-position-dialog::backdrop{background:#0009}
+.admin-position-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.admin-position-head h2{margin:0}.admin-position-head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.admin-position-score{overflow:auto;max-height:60dvh;min-height:180px;padding:10px;background:var(--card-soft);border-radius:10px;font-size:16px;margin:12px 0}
+.admin-position-dialog .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.admin-position-dialog button:disabled{opacity:.45;cursor:default}
+
+.admin-collaborators{border:1px solid var(--border);border-radius:10px;padding:10px 12px}.admin-collaborators summary{cursor:pointer;font-weight:600}.admin-collaborators summary span{float:right;color:var(--muted)}.admin-collaborators[open] summary{margin-bottom:10px}.admin-collaborators [hidden]{display:none!important}.admin-collaborators .admin-check-list{margin-top:8px}
+
+.admin-musical-tabs,.admin-chord-entry,.admin-position-inline .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.admin-musical-tabs [aria-pressed="true"]{border-color:var(--gold,#69cba7);color:var(--gold,#69cba7)}.admin-position-inline[hidden],#songLyricsField[hidden]{display:none!important}.admin-position-inline{min-width:0}.admin-position-inline .admin-position-head h2{font-size:1rem}.admin-position-inline button:disabled{opacity:.45;cursor:default}.admin-chord-entry{align-items:center}.admin-chord-entry input{width:120px;flex:1;min-width:90px}.position-edit-scope .score-plain{padding-right:56px;cursor:text}
+
+.admin-position-expanded{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border:0;padding:clamp(12px,3vw,24px);box-sizing:border-box;background:var(--card);color:var(--text);overflow:auto}.admin-position-expanded::backdrop{background:#0009}.admin-position-expanded .admin-position-score{max-height:65dvh;min-height:180px}.admin-position-expanded .admin-position-inline{max-width:1200px;margin:auto}.admin-position-head-actions [hidden]{display:none!important}
+
+</style></head><body><main>
+<header><span aria-hidden="true" style="font-size:29px">🕊</span><div><b>SHALOM Admin</b><small>Vista de prueba · Sin conexión a la base de datos</small></div></header>
+<span class="tag">Datos ficticios</span><h1>Editar canto</h1>
+<p class="admin-note">Prueba los controles reales del editor musical. Los cambios solo permanecen en esta página y no se publican.</p>
+<label for="title">Título</label><input id="title" value="Canto de prueba">
+<label for="artist">Artista principal</label><select id="artist"><option value="a">Coro de ejemplo</option><option value="b">Artista B</option><option value="c">Artista C</option></select>
+<details class="admin-collaborators" style="margin-top:12px"><summary>Colaboradores <span id="count">0</span></summary><input id="filter" placeholder="Buscar colaborador"><div class="admin-check-list" id="collabs"></div></details>
+<section><h2>Letra y acordes</h2><div class="admin-musical-tabs"><button type="button" class="song-btn secondary" id="letterTab" aria-pressed="true">Letra</button><button type="button" class="song-btn secondary" id="musicTab" aria-pressed="false">Editor musical</button></div>
+<div id="textPanel"><div id="sections" class="admin-inline-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div><textarea id="lyrics" aria-label="Letra y acordes">[Verso 1]
+(C)Cantamos con (G)alegría
+Una frase sin acordes
+
+[Coro]
+(F)Caminamos (Am)unidos
+(G)Con esperanza y (C)paz</textarea></div>
+<div id="musicPanel" class="admin-position-inline" hidden></div><p id="status" class="admin-note" role="status"></p></section>
+<section><h2>Vista previa del borrador</h2><div id="preview" style="overflow:auto;font-size:18px"></div><p class="notice">No se guardan datos en Supabase. El resto de la interfaz es una muestra, no el Admin completo.</p><button class="song-btn secondary" id="reset">Restablecer ejemplo</button></section>
+</main>
+<script>
+/* Un mismo intérprete de acordes para el editor y la página pública de SHALOM.
+ * Formatos admitidos:
+ *   F#              D#m       <- acordes en la línea anterior
+ *   Hola, Dios, soy yo otra vez.
+ *   (F#)Hola, Dios, soy yo (D#m)otra vez. <- formato anterior
+ */
+(() => {
+// BEGIN CANONICAL CHORD PARSER
+function createChordParser() {
+  const chordToken = /^[A-G](?:#|b)?(?:maj(?:7|9|11|13)?|m(?:maj7|[0-9]*)?|min(?:[0-9]*)?|sus[24]?|add\d+|dim7?|aug|\+|-|[0-9]*)?(?:\/[A-G](?:#|b)?)?$/;
+  const unwrap = (token) => String(token || "").replace(/^\(([^)]+)\)$/, "$1");
+  const isChord = (token) => chordToken.test(unwrap(token));
+  const isChordGroup = (text) => {
+    const tokens = String(text || "").trim().split(/\s+/).filter(Boolean);
+    return tokens.length > 0 && tokens.every(isChord);
+  };
+  const isChordRow = (line) => {
+    if (!String(line).trim() || /^\s*\[[^\]]+\]\s*$/.test(line)) return false;
+    return isChordGroup(line);
+  };
+
+  const transformRow = (line, transpose) => String(line).replace(/\S+/g, (token) => {
+    const clean = unwrap(token);
+    return isChord(clean) ? String(transpose(clean)) : token;
+  });
+
+  // Source positions are captured before transposition changes the token widths.
+  const rowAnchors = (line, transpose, offset=0) => Array.from(String(line).matchAll(/\S+/g), match=>({position:offset+match.index,chord:String(transpose(unwrap(match[0])))}));
+
+  // Combina acordes escritos en el renglón superior con los que aún estén
+  // marcados entre paréntesis dentro del verso, sin duplicar su altura.
+  const combineChordRows = (upper, lower) => {
+    const chords = [];
+    for (const line of [upper, lower]) {
+      for (const match of String(line).matchAll(/\S+/g)) {
+        chords.push({ position: match.index, chord: match[0] });
+      }
+    }
+    chords.sort((a, b) => a.position - b.position);
+    let result = "";
+    for (const { position, chord } of chords) {
+      const start = Math.max(position, result.length ? result.length + 1 : 0);
+      result = result.padEnd(start, " ") + chord;
+    }
+    return result;
+  };
+
+  const inlineChords = (line, transpose) => {
+    const regex = /\(([^)]+)\)/g;
+    let chordLine = "";
+    let lyricLine = "";
+    let last = 0;
+    let match;
+    let hasChords = false;
+    const anchors=[];
+
+    while ((match = regex.exec(line)) !== null) {
+      lyricLine += line.slice(last, match.index);
+      if (isChordGroup(match[1])) {
+        anchors.push(...rowAnchors(match[1],transpose,lyricLine.length));
+        const converted = transformRow(match[1], transpose);
+        // Si dos acordes están muy cerca, se separan sin perder el texto.
+        const position = Math.max(lyricLine.length, chordLine.length ? chordLine.length + 1 : 0);
+        chordLine = chordLine.padEnd(position, " ") + converted;
+        hasChords = true;
+      } else {
+        lyricLine += match[0];
+      }
+      last = regex.lastIndex;
+    }
+
+    lyricLine += line.slice(last);
+    return { chordLine, lyricLine, hasChords, anchors };
+  };
+
+  function parseRows(source, transpose = chord => chord, includeAnchors=false) {
+    const lines = String(source ?? "").replace(/\r\n?/g, "\n").replaceAll("\t", "    ").split("\n");
+    const rows = [];
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+      if (!line.trim()) { rows.push({kind:"space"}); continue; }
+      const heading = line.trim().match(/^\[([^\]]+)\]$/);
+      if (heading) { rows.push({kind:"section",text:heading[1]}); continue; }
+      if (isChordRow(line)) {
+        const next = lines[index + 1] || "";
+        if (next.trim() && !/^\s*\[[^\]]+\]\s*$/.test(next) && !isChordRow(next)) {
+          const lower = inlineChords(next, transpose), upper = transformRow(line, transpose);
+          rows.push({kind:"chords",layout:"stacked",chordLine:lower.hasChords?combineChordRows(upper,lower.chordLine):upper,lyricLine:lower.hasChords?lower.lyricLine:next,...(includeAnchors?{anchors:[...rowAnchors(line,transpose),...lower.anchors].sort((a,b)=>a.position-b.position)}:{})});
+          index++;
+        } else rows.push({kind:"chordsOnly",text:transformRow(line,transpose)});
+        continue;
+      }
+      const parsed = inlineChords(line, transpose);
+      rows.push(parsed.hasChords?{kind:"chords",layout:"inline",chordLine:parsed.chordLine,lyricLine:parsed.lyricLine,...(includeAnchors?{anchors:parsed.anchors}:{})}:{kind:"lyric",text:line});
+    }
+    return rows;
+  }
+
+  // Edit one musical anchor, not the visual space width. Keep all untouched
+  // source lines verbatim and preserve even deliberate post-lyric chords.
+  // The caller supplies the zero-based source line and displayed anchor index.
+  function moveChord(source, sourceLine, anchorIndex, position) {
+    if(typeof source!=="string"||![sourceLine,anchorIndex,position].every(Number.isSafeInteger)||sourceLine<0||anchorIndex<0||position<0)
+      throw new TypeError("Invalid chord selection");
+    const pieces=source.split(/(\r\n|\r|\n)/),at=sourceLine*2;
+    if(at>=pieces.length)throw new RangeError("Unknown source line");
+    const first=pieces[at],next=pieces[at+2];
+    const candidate=parseRows(first+(next===undefined?"":"\n"+next),chord=>chord,true)[0];
+    if(candidate?.kind!=="chords"||!candidate.anchors[anchorIndex])throw new RangeError("Unknown chord");
+    const stacked=candidate.layout==="stacked",lyric=candidate.lyricLine;
+    if(first.includes("\t")||(stacked&&next.includes("\t")))throw new Error("Review tabbed notation before editing");
+    // Positions beyond the final character encode deliberate instrumental space.
+    // Keep an existing distant anchor unchanged; bound newly requested padding.
+    if(candidate.anchors[anchorIndex].position===position)return source;
+    if(position>lyric.length+128)throw new RangeError("Position outside lyric and free space");
+    if(position>0&&position<lyric.length&&/[\uD800-\uDBFF]/.test(lyric[position-1])&&/[\uDC00-\uDFFF]/.test(lyric[position]))throw new RangeError("Position splits a character");
+    const anchors=candidate.anchors.map((a,i)=>i===anchorIndex?{...a,position}:a).sort((a,b)=>a.position-b.position);
+    return writeAnchors(pieces,at,stacked,lyric,anchors);
+  }
+  // One serializer for moving, inserting, replacing and deleting notes.
+  // Compare the entire edited row before returning any draft.
+  function writeAnchors(pieces,at,stacked,lyric,anchors){
+    let upper="",lower="",cursor=0;
+    for(const a of anchors){
+      if(a.position>lyric.length){
+        if(upper.length&&upper.length>=a.position)throw new Error("Cannot preserve overlapping post-lyric chords");
+        upper=upper.padEnd(a.position," ")+a.chord;
+      }else{
+        lower+=lyric.slice(cursor,a.position)+"("+a.chord+")";cursor=a.position;
+      }
+    }
+    lower+=lyric.slice(cursor);
+    const check=parseRows(upper?upper+"\n"+lower:lower,chord=>chord,true);
+    if(check.length!==1||(anchors.length?check[0].kind!=="chords"||check[0].lyricLine!==lyric||JSON.stringify(check[0].anchors)!==JSON.stringify(anchors):check[0].kind!=="lyric"||check[0].text!==lyric))
+      throw new Error("Edit would change musical notation");
+    const separator=stacked?pieces[at+1]:(pieces[at+1]||pieces[at-1]||"\n");
+    pieces.splice(at,stacked?3:1,upper?upper+separator+lower:lower);
+    return pieces.join("");
+  }
+  // Display row indices are mapped back to the canonical source line. A stacked
+// pair consumes two source lines; section markers and blanks consume one.
+function sourceRows(value){
+ const lines=String(value??"").replace(/\r\n?/g,"\n").replaceAll("\t","    ").split("\n");
+ let line=0;
+ return parseRows(value,chord=>chord,true).map(row=>{
+  const index=line;line+=row.kind==="chords"&&isChordRow(lines[index])?2:1;
+  return {row,sourceLine:index};
+ });
+}
+function applyPosition(value,message){
+ if(!message||message.type!=="chord-position"||![message.row,message.anchor,message.position].every(Number.isSafeInteger)||message.row<0||message.anchor<0||message.position<0)throw Error("Selección de acorde inválida.");
+ const entry=sourceRows(value)[message.row];
+ if(!entry||entry.row.kind!=="chords"||!entry.row.anchors[message.anchor])throw Error("Selecciona un acorde de la letra.");
+ return moveChord(value,entry.sourceLine,message.anchor,message.position);
+}
+// Describe the exact stored character boundary, independently of screen pixels.
+function editChord(value,message){
+ if(typeof value!=="string"||!message||!["add","replace","remove"].includes(message.type)||!Number.isSafeInteger(message.row)||message.row<0)throw Error("Selección de acorde inválida.");
+ const entry=sourceRows(value)[message.row];
+ if(!entry||!["lyric","chords"].includes(entry.row.kind))throw Error("Selecciona una línea de letra.");
+ const row=entry.row,lyric=row.kind==="lyric"?row.text:row.lyricLine;
+ const anchors=(row.anchors||[]).map(a=>({...a}));
+ const pieces=value.split(/(\r\n|\r|\n)/),at=entry.sourceLine*2,stacked=row.layout==="stacked";
+ if(pieces[at].includes("\t")||(stacked&&pieces[at+2].includes("\t")))throw Error("Revisa la notación con tabulaciones antes de editar.");
+ if(message.type!=="remove"&&(typeof message.chord!=="string"||!chordToken.test(message.chord)))throw Error("Escribe un acorde válido, por ejemplo Em, Bb o G/B.");
+ if(message.type==="add"){
+  const p=message.position;
+  if(!Number.isSafeInteger(p)||p<0||p>lyric.length+128)throw Error("Posición inválida.");
+  if(p>0&&p<lyric.length&&/[\uD800-\uDBFF]/.test(lyric[p-1])&&/[\uDC00-\uDFFF]/.test(lyric[p]))throw Error("La posición divide un carácter.");
+  anchors.push({position:p,chord:message.chord});
+  anchors.sort((a,b)=>a.position-b.position);
+ }else{
+  if(!Number.isSafeInteger(message.anchor)||!anchors[message.anchor])throw Error("Selecciona un acorde existente.");
+  if(message.type==="remove")anchors.splice(message.anchor,1);
+  else if(anchors[message.anchor].chord===message.chord)return value;
+  else anchors[message.anchor].chord=message.chord;
+ }
+ return writeAnchors(pieces,at,stacked,lyric,anchors);
+}
+function describePosition(value,message){
+ const row=sourceRows(value)[message.row]?.row;
+ if(!["chords","lyric"].includes(row?.kind)||!Number.isSafeInteger(message.position)||message.position<0)throw Error("Posición inválida");
+ const lyric=row.kind==="lyric"?row.text:row.lyricLine,p=message.position;
+ if(p>=lyric.length)return p===lyric.length?"Final de la frase":"Posición libre · "+(p-lyric.length)+" espacios después de la letra";
+ const character=Array.from(lyric.slice(p))[0];
+ return character===" "?"Espacio entre palabras · posición "+(p+1):"Letra «"+character+"» · posición "+(p+1);
+}
+
+  return Object.freeze({parseRows,isChordRow,moveChord,sourceRows,applyPosition,editChord,describePosition});
+}
+// END CANONICAL CHORD PARSER
+
+  const {parseRows,isChordRow,moveChord,sourceRows,applyPosition,editChord,describePosition}=createChordParser();
+  const escapeHTML = (text) => String(text ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+
+  const pair = (chords, lyrics, extraClass = "", anchors) =>
+    `<span class="song-line${extraClass ? ` ${extraClass}` : ""}"${anchors ? ` data-chord-anchors="${escapeHTML(JSON.stringify(anchors))}"` : ""}><span class="chord-line">${escapeHTML(chords)}</span><span class="lyric-line">${escapeHTML(lyrics)}</span></span>`;
+
+  function render(source, options = {}) {
+    const transpose = typeof options.transpose === "function" ? options.transpose : chord => chord;
+    const displayRows=parseRows(source,transpose,options.includeAnchors===true);
+    const cues=typeof window!=="undefined"?window.ShalomReaderCues:null;
+    const rows=options.cueOverride&&cues?.decorateCollection?cues.decorateCollection(parseRows(source),options.arrangement,options.cueOverride,displayRows):(options.arrangement?.i?.length||options.arrangement?.j?.length)&&cues?cues.decorate(parseRows(source),options.arrangement,displayRows):displayRows;
+    return rows.map(row=>{
+      if(row.kind==="cue")return cues.cueMarkup?cues.cueMarkup(row,escapeHTML):'<span class="song-reader-cue">'+escapeHTML(row.text)+'</span>';
+      if(row.kind==="space")return '<span class="song-empty-line"></span>';
+      if(row.kind==="section")return '<span class="song-section-label">'+escapeHTML(row.text)+'</span>';
+      if(row.kind==="chords")return pair(row.chordLine,row.lyricLine,"song-"+row.layout+"-chords",row.anchors);
+      if(row.kind==="chordsOnly")return '<span class="song-standalone-chords">'+escapeHTML(row.text)+'</span>';
+      return '<span class="song-plain-line">'+escapeHTML(row.text)+'</span>';
+    }).join("");
+  }
+  const api=Object.freeze({render,isChordRow,parseRows,moveChord,sourceRows,applyPosition,editChord,describePosition});
+  if(typeof module==="object"&&module.exports)module.exports=api;
+  else window.ShalomChords=api;
+})();
+
+</script>
+<script>
+/* Geometría de lectura proporcional, independiente de plataforma y fuente.
+ * Las medidas provienen del lector (p. ej. Range del DOM), no de columnas fijas.
+ * Nunca desplaza un acorde horizontalmente para resolver colisiones.
+ */
+(function(root,factory){
+ if(typeof module==="object"&&module.exports)module.exports=factory();
+ else root.ShalomScoreLayout=factory();
+})(typeof globalThis==="object"?globalThis:this,function(){
+ "use strict";
+ function layoutAnchors(lyrics,anchors,metrics,gap=4){
+  if(typeof lyrics!=="string"||!Array.isArray(anchors)||!metrics||
+   typeof metrics.anchorX!=="function"||typeof metrics.chordWidth!=="function"||
+   !Number.isFinite(gap)||gap<0)throw new TypeError("Invalid score geometry");
+  const positions=anchors.map((anchor,order)=>{
+   const {position,chord}=anchor;
+   if(!Number.isSafeInteger(position)||position<0||typeof chord!=="string"||!chord)
+    throw new TypeError("Invalid chord anchor");
+   const x=metrics.anchorX(lyrics,position),width=metrics.chordWidth(chord);
+   if(!Number.isFinite(x)||x<0||!Number.isFinite(width)||width<0)throw new TypeError("Invalid measured geometry");
+   return {position,chord,x,width,order};
+  }).sort((a,b)=>a.x-b.x||a.order-b.order);
+  const laneEnds=[];
+  let width=metrics.anchorX(lyrics,lyrics.length);
+  if(!Number.isFinite(width)||width<0)throw new TypeError("Invalid lyric width");
+  const placed=positions.map(({order,...anchor})=>{
+   let lane=laneEnds.findIndex(end=>end+gap<=anchor.x);
+   if(lane<0)lane=laneEnds.length;
+   const end=anchor.x+anchor.width;
+   laneEnds[lane]=end;
+   width=Math.max(width,end);
+   return {...anchor,lane};
+  });
+  return {anchors:placed,lanes:laneEnds.length,width};
+ }
+ return Object.freeze({layoutAnchors});
+});
+
+</script>
+<script>
+/* Renderizador proporcional: recibe el HTML del intérprete con anclajes.
+ * Construye su propio DOM antes de insertarlo; no modifica el texto guardado.
+ * Las coordenadas de cada acorde se obtienen del renglón real de letra.
+ */
+(function(root){
+ "use strict";
+ const doc=root.document;
+ const create=(tag,className,text)=>{
+  const el=doc.createElement(tag);el.className=className;
+  if(text!==undefined)el.textContent=text;
+  return el;
+ };
+ let fontRequest;
+ function loadFont(){
+  if(!fontRequest){
+   let timer;
+   fontRequest=Promise.race([checkFont(),new Promise(resolve=>{timer=root.setTimeout(()=>resolve(false),1800);})]).finally(()=>root.clearTimeout(timer));
+  }
+  return fontRequest;
+ }
+ async function checkFont(){
+  if(!doc.fonts)return false;
+  try{
+   const faces=await doc.fonts.load('400 16px Inter',"Áñ");
+   const bold=await doc.fonts.load('700 16px Inter',"G/B");
+   return faces.length>0&&bold.length>0&&[...faces,...bold].every(face=>face.status==="loaded");
+  }catch(_){return false;}
+ }
+ function buildMarkup(markup){
+  const template=doc.createElement("template");
+  template.innerHTML=markup;
+  const score=create("div","score-proportional");
+  for(const block of Array.from(template.content.children)){
+   if(block.classList.contains("song-reader-cue")){
+    score.append(block.cloneNode(true));continue;
+   }
+   if(!block.hasAttribute("data-chord-anchors")){
+    const kind=block.classList.contains("song-section-label")?"score-section":
+     block.classList.contains("song-empty-line")?"score-empty":
+     block.classList.contains("song-standalone-chords")?"score-instrumental":"score-plain";
+    score.append(create("div",kind,block.textContent));continue;
+   }
+   const line=create("div","score-pair");
+   const chords=create("div","score-chords");
+   const lyric=create("div","score-lyric",block.querySelector(".lyric-line").textContent);
+   const anchors=JSON.parse(block.dataset.chordAnchors);
+   for(const anchor of anchors){
+    const note=create("span","score-chord",anchor.chord);
+    note.dataset.position=String(anchor.position);chords.append(note);
+   }
+   line.append(chords,lyric);score.append(line);
+  }
+  return score;
+ }
+ function build(source,options={}){
+  return buildMarkup(root.ShalomChords.render(source,{...options,includeAnchors:true}));
+ }
+ function measureLine(line){
+  const lyric=line.querySelector(".score-lyric");
+  const layer=line.querySelector(".score-chords");
+  const notes=Array.from(layer.children);
+  const text=lyric.textContent;
+  const fontSize=parseFloat(root.getComputedStyle(lyric).fontSize);
+  if(!(fontSize>0))throw Error("Score must be visible before measuring");
+  // The browser's Range measures the full shaped line, including kerning and accents.
+  const textNode=lyric.firstChild;
+  const origin=lyric.getBoundingClientRect().left;
+  const spaceProbe=create("span","score-space-probe","\u00a0");
+  lyric.append(spaceProbe);
+  const space=spaceProbe.getBoundingClientRect().width;
+  spaceProbe.remove();
+  const anchorX=(_,position)=>{
+   if(!textNode)return position*space;
+   const offset=Math.min(position,text.length);
+   const range=doc.createRange();
+   range.setStart(textNode,offset);range.collapse(true);
+   const x=range.getBoundingClientRect().left-origin;
+   return Math.max(0,x)+Math.max(0,position-text.length)*space;
+  };
+  const widths=new Map(notes.map(note=>[note.textContent,note.getBoundingClientRect().width]));
+  const result=root.ShalomScoreLayout.layoutAnchors(text,notes.map(note=>({
+   position:Number(note.dataset.position),chord:note.textContent
+  })),{anchorX,chordWidth:chord=>widths.get(chord)},fontSize*.22);
+  // Relative coordinates preserve the alignment on scaling without a pixel offset.
+  const placed=new Map();
+  for(const a of result.anchors){
+   const key=a.position+":"+a.chord;
+   if(!placed.has(key))placed.set(key,[]);
+   placed.get(key).push(a);
+  }
+  for(const note of notes){
+   const a=placed.get(note.dataset.position+":"+note.textContent).shift();
+   note.style.left=(a.x/fontSize)+"em";
+   note.style.bottom=(a.lane*1.16)+"em";
+  }
+  layer.style.height=(result.lanes*1.16)+"em";
+  line.style.minWidth=(result.width/fontSize)+"em";
+  return result;
+ }
+ function relayout(score){
+  return Array.from(score.querySelectorAll(".score-pair")).filter(line=>line.getClientRects().length).map(measureLine);
+ }
+ // Fit a complete section using actual glyph metrics, not character counts.
+ // If even the minimum does not fit, keep all content scrollable.
+ function fitSection(wrapper,score,{width,height,min=12,max=15}){
+  if(!(width>0&&height>0&&min>0&&max>=min))return null;
+  function measure(size){
+   wrapper.style.fontSize=size+"px";relayout(score);
+   return wrapper.scrollWidth<=width+1&&wrapper.getBoundingClientRect().height<=height+1;
+  }
+  let lo=Math.ceil(min*10),hi=Math.floor(max*10),best=lo;
+  while(lo<=hi){const mid=Math.floor((lo+hi)/2);if(measure(mid/10)){best=mid;lo=mid+1;}else hi=mid-1;}
+  const fontSize=best/10, fits=measure(fontSize);
+  return {fontSize,fits};
+ }
+ function render(target,source,options={}){
+  const score=build(source,options);
+  target.replaceChildren(score);
+  relayout(score);
+  return score;
+ }
+ // Reserve layout while preparing the final score. Visibility (not display)
+ // keeps real glyph geometry measurable. Only the latest request may reveal it.
+ const pending=new WeakMap();
+ function hold(target){
+  const previous=pending.get(target),ticket={visibility:previous?previous.visibility:target.style.visibility};
+  pending.set(target,ticket);
+  target.style.visibility="hidden";
+  return ()=>{
+   if(pending.get(target)!==ticket)return;
+   pending.delete(target);target.style.visibility=ticket.visibility;
+  };
+ }
+ // Upgrade only markup explicitly prepared by its owner. A stale asynchronous
+ // result must never replace newer edits, a different song or a closed view.
+ async function upgrade(target,{allowHidden=false}={}){
+  if(!target||!target.isConnected||target.firstElementChild?.classList.contains("score-proportional"))return false;
+  const original=Array.from(target.childNodes);
+  if(!original.length||!target.children.length||Array.from(target.children).some(node=>node.classList.contains("song-line")&&!node.hasAttribute("data-chord-anchors")||node.tagName==="PRE"))return false;
+  const release=hold(target);
+  const scrollTop=target.scrollTop,scrollLeft=target.scrollLeft;
+  try{
+   if(!await loadFont()||!target.isConnected||
+     original.length!==target.childNodes.length||original.some((node,i)=>node!==target.childNodes[i]))return false;
+   const score=buildMarkup(target.innerHTML);
+   if(!allowHidden&&!target.getClientRects().length)return false;
+   target.replaceChildren(score);
+   try{relayout(score);}catch(error){target.replaceChildren(...original);throw error;}
+   target.scrollTop=scrollTop;target.scrollLeft=scrollLeft;
+   return true;
+  }catch(error){target.scrollTop=scrollTop;target.scrollLeft=scrollLeft;console.warn("SHALOM: retained original reader",error);return false;}
+  finally{release();}
+ }
+ async function upgradeCollection(container,selector,onChanged){
+  if(!container)return;
+  const changed=await Promise.all(Array.from(container.querySelectorAll(selector),target=>upgrade(target,{allowHidden:true})));
+  if(changed.some(Boolean)&&container.isConnected)onChanged?.();
+ }
+ root.ShalomScoreReader=Object.freeze({loadFont,build,buildMarkup,render,relayout,upgrade,upgradeCollection,fitSection,hold});
+})(window);
+
+</script>
+<script>
+(function(root){
+ function mount(scope,post,overlayRoot){
+ const doc=root.document;
+ const listeners=[];
+ function listen(target,type,fn,options){target.addEventListener(type,fn,options);listeners.push(()=>target.removeEventListener?.(type,fn,options));}
+ const css=doc.createElement("style");
+ css.textContent=".position-edit-scope .score-proportional .score-pair{padding-right:56px}.position-edit-scope .score-proportional .score-chord{touch-action:none;pointer-events:auto;cursor:grab;z-index:2}.position-edit-scope .score-proportional .score-chord.position-selected{outline:2px solid currentColor;outline-offset:3px;border-radius:3px;background:#204535}.position-edit-scope .score-proportional{user-select:none;-webkit-user-select:none}.position-edit-scope .score-proportional .score-lyric{min-height:1em}.position-target{position:fixed;pointer-events:none;z-index:20;background:rgba(105,203,167,.28);border-left:1px solid #69cba7;box-sizing:border-box;border-radius:2px}.position-guide{position:fixed;pointer-events:none;z-index:20;width:1px;background:#69cba7}.position-ghost{position:fixed;pointer-events:none;z-index:21;color:#69cba7;background:#204535;border:1px solid #69cba7;border-radius:4px;padding:1px 3px;font-family:Inter,sans-serif;font-weight:700;white-space:nowrap}";
+ doc.head.append(css);scope.classList?.add("position-edit-scope");
+ let selected=null,drag=null,guide=null,target=null,ghost=null,shownPosition=null,showGhost=false;
+ function hideGuide(){
+  for(const item of [guide,target,ghost])item?.remove();
+  guide=target=ghost=null;shownPosition=null;showGhost=false;
+ }
+
+ const chordNote=e=>e.target.closest?.(".score-chord");
+ const pairOf=e=>e.target.closest?.(".score-pair,.score-plain");
+ function clear(){hideGuide();if(selected)selected.note.classList.remove("position-selected");selected=null;}
+ function choose(note){
+  const pair=note.closest(".score-pair"),score=pair?.parentElement;
+  if(!score?.classList.contains("score-proportional"))return false;
+  clear();
+  selected={note,pair,row:Array.from(score.children).indexOf(pair),anchor:Array.from(note.parentElement.children).indexOf(note)};
+  note.classList.add("position-selected");
+  drawGuide(Number(note.dataset.position),false);
+  post({type:"chord-selected",row:selected.row,anchor:selected.anchor,position:Number(note.dataset.position),chord:note.textContent});
+  return true;
+ }
+ function geometry(pair){
+  const lyric=pair.classList?.contains("score-plain")?pair:pair.querySelector(".score-lyric"),node=lyric?.firstChild;
+  if(!node||node.nodeType!==3)return null;
+  const text=node.textContent,range=doc.createRange(),origin=lyric.getBoundingClientRect().left;
+  const probe=doc.createElement("span");probe.textContent="\u00a0";probe.style.display="inline-block";lyric.append(probe);
+  const space=Math.max(1,probe.getBoundingClientRect().width);probe.remove();
+  function point(i){range.setStart(node,i);range.collapse(true);return range.getBoundingClientRect().left;}
+  const end=point(text.length);
+  return {text,point,end,origin,space,lyric};
+ }
+ function atX(pair,x){
+  const g=geometry(pair);if(!g)return 0;
+  const {text,point,end,origin,space}=g;
+  if(x>=end)return text.length+Math.min(128,Math.max(0,Math.round((x-end)/space)));
+  if(x<=origin)return 0;
+  let best=0,distance=Infinity;
+  for(let i=0;i<=text.length;i++){
+   if(i>0&&i<text.length&&/[\uD800-\uDBFF]/.test(text[i-1])&&/[\uDC00-\uDFFF]/.test(text[i]))continue;
+   const d=Math.abs(point(i)-x);if(d<distance){distance=d;best=i;}
+  }
+  return best;
+ }
+ function drawGuide(position,moving){
+  if(!selected)return;
+  const g=geometry(selected.pair);if(!g)return;
+  const {text,point,end,space,lyric}=g;
+  const line=lyric.getBoundingClientRect(),note=selected.note.getBoundingClientRect();
+  const x=position>=text.length?end+(position-text.length)*space:point(position);
+  const character=Array.from(text.slice(position))[0]||"";
+  const width=position<text.length?Math.max(2,point(position+character.length)-x):2;
+  function element(current,className){if(current)return current;const el=doc.createElement("span");el.className=className;el.setAttribute("aria-hidden","true");overlayRoot.append(el);return el;}
+  guide=element(guide,"position-guide");target=element(target,"position-target");
+  const place=(el,left,top,w,h)=>Object.assign(el.style,{left:left+"px",top:top+"px",width:w+"px",height:h+"px"});
+  place(guide,x,note.bottom,1,Math.max(2,line.top-note.bottom));
+  place(target,x,line.top,width,line.height);
+  if(moving){ghost=element(ghost,"position-ghost");ghost.textContent=selected.note.textContent;Object.assign(ghost.style,{left:x+"px",top:note.top+"px",fontSize:root.getComputedStyle(selected.note).fontSize});}
+  else if(ghost){ghost.remove();ghost=null;}
+  shownPosition=position;showGhost=moving;
+ }
+ function redraw(){if(selected&&shownPosition!==null)drawGuide(shownPosition,showGhost);else if(target)hideGuide();}
+ listen(scope,"scroll",redraw,true);
+ listen(root,"resize",redraw);
+ function send(x){
+  if(!selected)return;
+  const {pair,row,anchor}=selected,position=atX(pair,x);
+  drawGuide(position,false);
+  post({type:"chord-position",row,anchor,position});
+ }
+ function chooseLyric(pair,x){
+  if(!pair||!pair.parentElement?.classList.contains("score-proportional"))return;
+  const g=geometry(pair);if(!g)return;
+  clear();
+  const row=Array.from(pair.parentElement.children).indexOf(pair),position=atX(pair,x);
+  const px=position>=g.text.length?g.end+(position-g.text.length)*g.space:g.point(position);
+  const rect=g.lyric.getBoundingClientRect();
+  const next=Array.from(g.text.slice(position))[0]||"";
+  target=doc.createElement("span");target.className="position-target";target.setAttribute("aria-hidden","true");
+  Object.assign(target.style,{left:px+"px",top:rect.top+"px",width:(next?Math.max(2,g.point(position+next.length)-px):2)+"px",height:rect.height+"px"});overlayRoot.append(target);
+  post({type:"lyric-selected",row,position});
+ }
+ function stop(e){if(e.cancelable)e.preventDefault();e.stopPropagation();}
+ // Capture native touch events before the horizontal scroll container.
+ // Two-finger zoom remains owned by the common score reader.
+ listen(scope,"touchstart",e=>{
+  if(e.touches.length!==1){drag=null;hideGuide();return;}
+  const t=e.changedTouches[0],note=chordNote(e);
+  if(note&&choose(note)){drag={id:t.identifier,x:t.clientX,y:t.clientY,tap:false};stop(e);}
+  else if(pairOf(e))drag={id:t.identifier,x:t.clientX,y:t.clientY,tap:true,pair:pairOf(e)};
+  else drag=null;
+ },{capture:true,passive:false});
+ listen(scope,"touchmove",e=>{
+  if(e.touches.length!==1){drag=null;return;}
+  if(drag&&!drag.tap){stop(e);drawGuide(atX(selected.pair,e.touches[0].clientX),true);}
+ },{capture:true,passive:false});
+ listen(scope,"touchend",e=>{
+  if(!drag)return;
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===drag.id);
+  if(!t)return;
+  const d=drag;drag=null;
+  if(d.tap){if(Math.hypot(t.clientX-d.x,t.clientY-d.y)<9){stop(e);if(selected&&d.pair===selected.pair)send(t.clientX);else chooseLyric(d.pair,t.clientX);}return;}
+  stop(e);
+  if(selected&&Math.hypot(t.clientX-d.x,t.clientY-d.y)>5)send(t.clientX);
+ },{capture:true,passive:false});
+ listen(scope,"touchcancel",()=>{drag=null;hideGuide();},{capture:true});
+ // Mouse / stylus accessibility without duplicating synthesized touch events.
+ listen(scope,"pointerdown",e=>{
+  if(e.pointerType==="touch")return;
+  const note=chordNote(e);
+  if(note&&choose(note)){drag={id:e.pointerId,x:e.clientX,y:e.clientY};note.setPointerCapture?.(e.pointerId);stop(e);}
+  else if(pairOf(e)){if(selected&&pairOf(e)===selected.pair)send(e.clientX);else chooseLyric(pairOf(e),e.clientX);}
+ });
+ listen(scope,"pointermove",e=>{if(e.pointerType!=="touch"&&drag?.id===e.pointerId&&selected)drawGuide(atX(selected.pair,e.clientX),true);});
+ listen(scope,"pointerup",e=>{
+  if(e.pointerType==="touch"||!drag||drag.id!==e.pointerId)return;
+  const d=drag;drag=null;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)send(e.clientX);
+ });
+ listen(scope,"pointercancel",e=>{if(e.pointerType!=="touch"){drag=null;hideGuide();}});
+ function destroy(){clear();css.remove?.();scope.classList?.remove("position-edit-scope");for(const remove of listeners)remove();}
+ return {clear,destroy};
+ }
+ root.ShalomPositionGesture=Object.freeze({mount});
+})(window);
+
+</script>
+<script>
+/* Browser controller: draft-only edits using the canonical parser and shared gesture. */
+(function(root){
+ const doc=root.document;
+ async function mount(host,{source,onApply,isCurrent=()=>true}){
+  const chords=root.ShalomChords,reader=root.ShalomScoreReader,gestures=root.ShalomPositionGesture;
+  if(!chords||!reader||!gestures)throw Error("El editor visual no está disponible.");
+  if(!await reader.loadFont())throw Error("No se pudo cargar la tipografía del lector.");
+  if(!host.isConnected||!isCurrent())throw Error("El borrador cambió. Vuelve a abrir el editor.");
+  const dialog=host;
+  dialog.innerHTML='<div class="admin-position-head"><h2>Editor musical</h2><div class="admin-position-head-actions"><button type="button" data-expand class="song-btn secondary" aria-expanded="false">⤢ Ampliar</button><button type="button" data-close class="song-btn secondary">Listo</button></div></div><p class="admin-note" data-status aria-live="polite">Toca una letra para agregar un acorde, o selecciona uno existente para editarlo.</p><div class="admin-position-score"></div><div class="admin-chord-entry"><input data-symbol aria-label="Nombre del acorde" placeholder="Ej. Em, Bb, G/B" autocomplete="off"><button type="button" class="song-btn secondary" data-add>＋ Acorde</button><button type="button" class="song-btn secondary" data-replace>Cambiar</button><button type="button" class="song-btn secondary" data-remove>Eliminar</button><button type="button" class="song-btn secondary" data-clear>Seleccionar letra</button></div><div class="admin-inline-actions"><button type="button" class="song-btn secondary" data-left>←</button><button type="button" class="song-btn secondary" data-right>→</button><button type="button" class="song-btn secondary" data-cancel>Cancelar</button><button type="button" class="song-btn" data-confirm>Confirmar posición</button><button type="button" class="song-btn secondary" data-undo>Deshacer</button></div>';
+
+  const panel=dialog.querySelector(".admin-position-score"),status=dialog.querySelector("[data-status]"),get=name=>dialog.querySelector("[data-"+name+"]");
+  let value=source,pending=null,selection=null,undo=null,controller=null;
+  function controls(){const note=selection?.type==="chord-selected";get("left").disabled=!note||!!pending;get("right").disabled=!note||!!pending;get("add").disabled=!selection||!!pending;get("replace").disabled=!note||!!pending;get("remove").disabled=!note||!!pending;get("symbol").disabled=!!pending;get("clear").disabled=!!pending;get("cancel").disabled=!pending;get("confirm").disabled=!pending;get("undo").disabled=!undo||!!pending;}
+  function render(){controller?.clear();const top=panel.scrollTop,left=panel.scrollLeft;reader.render(panel,pending?.next??value);panel.scrollTop=top;panel.scrollLeft=left;controls();}
+  function propose(message){if(pending)return;try{const next=message.type==="chord-position"?chords.applyPosition(value,message):chords.editChord(value,message);if(next===value)return;pending={next,target:chords.describePosition(value,message)};status.textContent=pending.target+" · Comprueba antes de confirmar.";render();}catch(error){status.textContent=error.message;}}
+  function receive(message){if(pending)return false;if(message.type==="chord-selected"||message.type==="lyric-selected"){selection=message;get("symbol").value=message.chord||"";status.textContent=(message.chord?"Acorde: "+message.chord+" · ":"")+chords.describePosition(value,message);controls();}else if(message.type==="chord-position")propose(message);return true;}
+  for(const type of ["add","replace","remove"])get(type).addEventListener("click",()=>selection&&propose({...selection,type,chord:get("symbol").value.trim()}));
+  get("symbol").addEventListener("keydown",event=>{if(event.key==="Enter")event.preventDefault();});
+  get("clear").addEventListener("click",()=>{controller?.clear();selection=null;get("symbol").value="";status.textContent="Toca una letra para colocar el acorde.";controls();});
+  get("left").addEventListener("click",()=>selection&&propose({...selection,type:"chord-position",position:Math.max(0,selection.position-1)}));
+  get("right").addEventListener("click",()=>selection&&propose({...selection,type:"chord-position",position:selection.position+1}));
+  get("cancel").addEventListener("click",()=>{pending=null;selection=null;status.textContent="Movimiento cancelado.";render();});
+  get("confirm").addEventListener("click",()=>{if(!pending)return;try{onApply(pending.next,value);undo=value;value=pending.next;pending=null;selection=null;status.textContent="Posición confirmada en el borrador.";render();}catch(error){status.textContent=error.message;}});
+  get("undo").addEventListener("click",()=>{if(undo===null||pending)return;try{onApply(undo,value);value=undo;undo=null;selection=null;status.textContent="Movimiento deshecho.";render();}catch(error){status.textContent=error.message;}});
+  // Move the existing host, never duplicate the draft or reset its undo history.
+  let expanded=null,placeholder=null,destroyed=false;
+  const expand=get("expand");
+  function resize(){controller?.clear();reader.relayout(panel.querySelector(".score-proportional"));selection=null;get("symbol").value="";controls();}
+  function restore(){
+    if(!expanded)return;
+    const modal=expanded;expanded=null;
+    if(placeholder?.isConnected)placeholder.replaceWith(host);
+    placeholder=null;modal.remove();
+    expand.textContent="⤢ Ampliar";expand.setAttribute("aria-expanded","false");
+    if(!destroyed&&host.isConnected){resize();expand.focus({preventScroll:true});}
+  }
+  function enlarge(){
+    if(expanded){expanded.close();return;}
+    if(host.tagName==="DIALOG")return;
+    placeholder=doc.createComment("editor musical");
+    host.before(placeholder);
+    expanded=doc.createElement("dialog");expanded.className="admin-position-expanded";expanded.setAttribute("aria-label","Editor musical ampliado");
+    doc.body.append(expanded);expanded.append(host);
+    expanded.addEventListener("close",restore,{once:true});
+    expanded.showModal();expand.textContent="↙ Reducir";expand.setAttribute("aria-expanded","true");resize();
+  }
+  if(host.tagName==="DIALOG")expand.hidden=true;
+  else expand.addEventListener("click",enlarge);
+  controller=gestures.mount(panel,receive,dialog);
+  render();
+  return {destroy(){destroyed=true;if(expanded){const modal=expanded;expanded=null;if(placeholder?.isConnected)placeholder.replaceWith(host);placeholder=null;modal.close();modal.remove();}controller?.destroy();dialog.replaceChildren();}};
+ }
+ async function open(options){
+  const dialog=doc.createElement("dialog");dialog.className="admin-position-dialog";doc.body.append(dialog);
+  dialog.showModal();let session;
+  try{session=await mount(dialog,options);}catch(error){dialog.close();dialog.remove();throw error;}
+  dialog.querySelector("[data-close]").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("close",()=>{session.destroy();dialog.remove();},{once:true});
+ }
+ root.ShalomAdminChordEditor=Object.freeze({open,mount});
+})(window);
+
+</script>
+<script>
+/* Song draft preparation and form merge. No DOM, storage or network. */
+(() => {
+  const norm = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const id = (value) => String(value || "");
+  function fromSong(song) {
+    const source = song || {};
+    const links = source._links || [];
+    const capos = source._capos || [];
+    const artistLinks = [...(source._artistLinks || [])].sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0));
+    const principal = artistLinks.find((row) => norm(row.role) === "principal") || artistLinks[0];
+    const songEdit = { id: song?.id || null, expected: song?.updated_at || null };
+    const draft = {
+      title: source.title || "",
+      song_type: source.song_type || "catolico",
+      main_artist_id: principal?.artist_id || "",
+      collaborators: artistLinks.filter((row) => id(row.artist_id) !== id(principal?.artist_id)).map((row) => id(row.artist_id)),
+      category_id: source._categories?.[0]?.id || "",
+      category_ids: [...new Set((source._categories || []).map((row) => id(row.id)).filter(Boolean))],
+      album_id: source._albums?.[0]?.id || "",
+      tone: source.tone || "",
+      difficulty: source.difficulty || "",
+      capo_position: String(source.capo_position || 0),
+      capo_key: source.capo_key || "",
+      lyrics: source.lyrics || "",
+      collaborator_query: "",
+      new_link_title: "",
+      new_link_type: "Tutorial",
+      new_link_platform: "YouTube",
+      new_link_url: "",
+      new_capo_label: "",
+      new_capo_position: "0",
+      new_capo_key: ""
+    };
+    const draftLinks = links.map((row, index) => ({ title: row.title || "", link_type: row.link_type || "Tutorial", platform: row.platform || "", url: row.url || "", sort_order: index }));
+    const draftCapos = capos.map((row, index) => ({ label: row.label || "", capo_position: Number(row.capo_position || 0), capo_key: row.capo_key || "", sort_order: index }));
+    return { songEdit, draft, links: draftLinks, capos: draftCapos };
+  }
+  function capture(draft, data, collaborators) {
+    return Object.assign({}, draft, data, {
+      collaborators,
+      category_ids: Array.isArray(draft.category_ids) ? draft.category_ids : [draft.category_id].filter(Boolean)
+    });
+  }
+  // Do not discard a selected artist because it is filtered or absent from the loaded catalog.
+  function mergeCollaborators(previous,choices,principal){
+    const states=new Map(choices.map(choice=>[id(choice.id),!!choice.checked]));
+    const result=[...(previous||[]).map(id).filter(key=>!states.has(key)||states.get(key)),...choices.filter(choice=>choice.checked).map(choice=>id(choice.id))];
+    return [...new Set(result)].filter(key=>key&&key!==id(principal));
+  }
+  window.ShalomAdminSongDraft = Object.freeze({fromSong, capture, mergeCollaborators});
+})();
+
+</script>
+<script>
+(function(){
+const get=id=>document.getElementById(id),textarea=get("lyrics"),initial=textarea.value,host=get("musicPanel"),status=get("status");
+const names=[["a","Coro de ejemplo"],["b","Artista B"],["c","Artista C"],["d","Grupo D"]];let collaborators=[],session=null,generation=0;
+function drawCollaborators(){const principal=get("artist").value,query=get("filter").value.toLowerCase();const list=get("collabs");list.replaceChildren();for(const [id,name] of names){if(id===principal)continue;if(query&&!name.toLowerCase().includes(query)&&!collaborators.includes(id))continue;const label=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.checked=collaborators.includes(id);box.addEventListener("change",()=>{collaborators=ShalomAdminSongDraft.mergeCollaborators(collaborators,[{id,checked:box.checked}],principal);drawCollaborators()});label.append(box,document.createTextNode(name));list.append(label);}get("count").textContent=String(collaborators.length);}
+get("filter").addEventListener("input",drawCollaborators);get("artist").addEventListener("change",()=>{collaborators=ShalomAdminSongDraft.mergeCollaborators(collaborators,[],get("artist").value);drawCollaborators()});drawCollaborators();
+async function refresh(){try{if(!await ShalomScoreReader.loadFont())throw Error("No se pudo cargar Inter. Abre la carpeta ZIP extraída completa en un navegador o habilita Internet para la fuente.");ShalomScoreReader.render(get("preview"),textarea.value);}catch(e){status.textContent=e.message;}}
+function showText(){generation++;session?.destroy();session=null;host.hidden=true;get("textPanel").hidden=false;get("letterTab").setAttribute("aria-pressed","true");get("musicTab").setAttribute("aria-pressed","false");get("musicTab").disabled=false;}
+get("letterTab").addEventListener("click",showText);
+get("musicTab").addEventListener("click",async()=>{if(!host.hidden)return;const current=++generation;host.hidden=false;get("textPanel").hidden=true;get("musicTab").disabled=true;get("letterTab").setAttribute("aria-pressed","false");get("musicTab").setAttribute("aria-pressed","true");status.textContent="";try{const s=await ShalomAdminChordEditor.mount(host,{source:textarea.value,isCurrent:()=>current===generation&&!host.hidden,onApply(next,previous){if(textarea.value!==previous)throw Error("El borrador cambió.");textarea.value=next;refresh();}});if(current!==generation){s.destroy();return;}session=s;host.querySelector("[data-close]").addEventListener("click",showText);}catch(e){if(current===generation){showText();status.textContent=e.message;}}finally{if(current===generation)get("musicTab").disabled=false;}});
+for(const name of ["Intro","Verso","Pre-coro","Coro","Puente","Final"]){const button=document.createElement("button");button.type="button";button.className="song-btn secondary";button.textContent="+ "+name;button.addEventListener("click",()=>{textarea.setRangeText("\n["+name+"]\n",textarea.selectionStart,textarea.selectionEnd,"end");textarea.focus();refresh()});get("sections").append(button);}
+textarea.addEventListener("input",refresh);get("reset").addEventListener("click",()=>{showText();textarea.value=initial;collaborators=[];get("artist").value="a";get("filter").value="";drawCollaborators();refresh()});refresh();
+})();
+</script></body></html>
