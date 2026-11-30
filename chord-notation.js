@@ -81,9 +81,9 @@
   return original&&s===format(original,mode,key)?original:toCanonical(s,mode,key);
  }
  // Change display labels only, never source character indices.
- function displayRows(rows,mode,key){
+ function displayRows(rows,mode,key,fallback=c=>c){
   if(mode==="en")return rows;
-  const label=c=>format(c,mode,key);
+  const label=c=>{const result=format(c,mode,key);return mode==="roman"&&result===c?fallback(c):result;};
   return rows.map(row=>{
    if(row.kind==="chords"){
     const anchors=row.anchors.map(a=>({...a,chord:label(a.chord)}));

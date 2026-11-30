@@ -41,7 +41,7 @@ assert.ok(scoreHtml([],15).includes("color:"+palette.green+"!important"),"Use sh
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/Courier New/, "Use identical browser font for lyrics");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/overflow-x:auto/,"Support horizontal chord scrolling");
 assert.match(grid,/h\(WebView,\{/,"Browser score remains selectable");
-assert.match(score,/renderAlignedScoreRows\(collectionScoreRows\(lyrics,delta,song,override\),fontOverride,keyPrefix\)/,"Misa, repertorios and popurrís share exact chord columns");
+assert.match(score,/renderAlignedScoreRows\(collectionScoreRows\(lyrics,delta,song,override,sourceTone\),fontOverride,keyPrefix\)/,"Misa, repertorios and popurrís share exact chord columns");
 assert.match(aligned,/h\(AlignedScore,\{rows,fontSize,variant:keyPrefix,\s*onFontSizeChange:/,"Shared grid component renders every song with synchronized pinch zoom");
 assert.match(controls,/S\.songControls/,"Use same tone and font controls as Cantos");
 assert.match(controls,/setReaderFont/,"Text controls must be functional");

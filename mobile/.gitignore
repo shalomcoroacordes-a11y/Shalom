@@ -9,3 +9,4 @@ build/
 android/
 ios/
 src/score-reader-assets.js
+src/chord-notation.js
