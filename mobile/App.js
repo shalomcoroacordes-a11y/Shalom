@@ -370,11 +370,10 @@ function AppScreen() {
      accessibilityRole:"button",accessibilityLabel:immersiveActive?"Salir de pantalla completa":"Pantalla completa",
      style:S.multiTextAction},label(immersiveActive?"Salir de pantalla completa":"⛶ Pantalla completa",S.multiTextActionLabel)):null));
  }
- // Todos los lectores usan una sola cuadrícula de texto monoespaciado:
- // en un único Text padre, los acordes mantienen sus columnas al cambiar dispositivo.
- function renderAlignedScoreRows(rows,fontSize,keyPrefix){
+ // Todos los lectores usan el mismo motor proporcional local.
+ function renderAlignedScoreRows(rows,fontSize,keyPrefix,options={}){
   return h(AlignedScore,{rows,fontSize,variant:keyPrefix,
-    onFontSizeChange:next=>setReaderFont(clampReaderFont(next))});
+    onFontSizeChange:next=>setReaderFont(clampReaderFont(next)),...options});
  }
  function collectionScoreRows(lyrics,delta,song=null,override=null,sourceTone=null){
   const parsed=projectReaderRows(parseSong(lyrics,delta,true),lyrics,delta,notationMode,sourceTone??song?.tone);

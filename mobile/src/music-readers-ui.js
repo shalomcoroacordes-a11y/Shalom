@@ -147,7 +147,10 @@ function SongReader({song,S,label,type,Chip,capo,transpose,likedIds,toggleLike,r
   const [sectionIndex,setSectionIndex]=useState(0);
   const [fitMode,setFitMode]=useState("auto");
   const [fitFont,setFitFont]=useState(readerFont);
+  const [continuousMode,setContinuousMode]=useState("width");
+  const [continuousFont,setContinuousFont]=useState(readerFont);
   function manualFont(value){setFitFont(clampReaderFont(value));setFitMode("manual");}
+  function manualContinuousFont(value){const next=clampReaderFont(value);setContinuousFont(next);setContinuousMode("manual");setReaderFont(next);}
   const {choices,chosen,offset:capoOffset}=capoSelection(song,capo);
   const toned=transpose?transposeOne(song.tone||"",transpose):song.tone||"—";
   const liked=hasFavorite(likedIds,song.id);
@@ -176,10 +179,10 @@ function SongReader({song,S,label,type,Chip,capo,transpose,likedIds,toggleLike,r
      h(View,{style:[S.songControlColumn,S.songControlFont]},
       label("LETRA",S.songControlCaption),
       h(View,{style:[S.songFontControl,S.songFontCompact]},
-       h(Pressable,{onPress:()=>sectionMode?manualFont(fitFont-1):setReaderFont(v=>clampReaderFont(v-1)),
+       h(Pressable,{onPress:()=>sectionMode?manualFont(fitFont-1):manualContinuousFont(continuousFont-1),
         accessibilityRole:"button",accessibilityLabel:"Reducir tamaño de letra",style:S.songFontButton},
         label("A−",S.songFontText)),
-       h(Pressable,{onPress:()=>sectionMode?manualFont(fitFont+1):setReaderFont(v=>clampReaderFont(v+1)),
+       h(Pressable,{onPress:()=>sectionMode?manualFont(fitFont+1):manualContinuousFont(continuousFont+1),
         accessibilityRole:"button",accessibilityLabel:"Aumentar tamaño de letra",style:S.songFontButton},
         label("A+",S.songFontText)))),
      h(View,{style:[S.songControlColumn,S.songControlCapo]},
@@ -198,8 +201,9 @@ function SongReader({song,S,label,type,Chip,capo,transpose,likedIds,toggleLike,r
    hasCues?h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",accessibilityState:{selected:showReaderCues},onPress:()=>setShowReaderCues(v=>!v)},label(showReaderCues?"Ocultar indicaciones":"Mostrar indicaciones",S.multiTextActionLabel)):null,
    onToggleFullscreen?h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",accessibilityState:{selected:immersiveActive},onPress:onToggleFullscreen},label(immersiveActive?"Salir de pantalla completa":"⛶ Pantalla completa",S.multiTextActionLabel)):null,
    h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",accessibilityState:{selected:sectionMode},onPress:()=>setSectionMode(v=>!v)},label(sectionMode?"Lectura normal":"Lectura por secciones",S.multiTextActionLabel)),
+   !sectionMode&&continuousMode==="manual"?h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",onPress:()=>setContinuousMode("width")},label("Ajustar al ancho",S.multiTextActionLabel)):null,
    h(View,{style:S.songScorePlain},
-    sectionMode?h(SectionReader,{rows:showReaderCues?cueRows:parsed,sectionIndex,setSectionIndex,fitMode,setFitMode,fontSize:readerFont,fitFont,onFitFont:setFitFont,onManualFont:manualFont,immersiveActive,S}):renderAlignedScoreRows(showReaderCues?cueRows:parsed,readerFont,"song-"+song.id))
+    sectionMode?h(SectionReader,{rows:showReaderCues?cueRows:parsed,sectionIndex,setSectionIndex,fitMode,setFitMode,fontSize:readerFont,fitFont,onFitFont:setFitFont,onManualFont:manualFont,immersiveActive,S}):renderAlignedScoreRows(showReaderCues?cueRows:parsed,continuousMode==="manual"?continuousFont:readerFont,"song-"+song.id,{fitMode:continuousMode,onFitFont:setContinuousFont,onFontSizeChange:manualContinuousFont}))
   );
  }
 

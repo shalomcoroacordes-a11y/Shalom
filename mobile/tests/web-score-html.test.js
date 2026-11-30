@@ -67,7 +67,7 @@ const bridge=fs.readFileSync("src/aligned-score-ui.js","utf8");
 assert.match(bridge,/const source=useMemo\(\(\)=>\(\{html\}\),\[html\]\)/,"Keep the bundled document source stable on height updates");
 assert.match(bridge,/\bsource,\s*originWhitelist/,"Use bundled HTML, never the public URL");
 assert.match(bridge,/scrollEnabled:false/,"Native outer screen controls vertical scrolling");
-assert.match(bridge,/onError:\(\)=>setFailed\(true\)/,"Keep a fallback for devices without WebView");
+assert.match(bridge,/onError:\(\)=>\{if\(latestSource\.current===source\)setFailed\(true\);\}/,"Keep a fallback for devices without WebView");
 assert.match(bridge,/LegacyScore/,"Keep readable native fallback");
 assert.match(bridge,/scoreHtml\(rows,safeFont,\{mode:fitMode,height:fitHeight\},scoreAssets\)/);
 console.log("SHALOM: native offline browser text matches web/admin chords and lyrics at all font sizes.");
@@ -101,3 +101,26 @@ for(const match of inter.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(
 console.log("Inter: local font, bounded section fit, atomic reveal and safe script syntax.");
 
 assert.match(inter,/if\(interScore\)ShalomScoreReader\.relayout\(interScore\);scheduleMeasure\(\)/,"Manual pinch recalculates exact proportional chord geometry");
+
+const widthDocument=scoreHtml(parseSong(source,0,true),15,{mode:"width"},localAssets);
+assert.match(widthDocument,/var fitMode="width";var fitHeight=0/);
+assert.match(widthDocument,/result&&!result.fits&&fitMode==="width"/);
+assert.match(widthDocument,/min:10,max:12/);
+for(const match of widthDocument.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
+// Simulate successive native renders; a new notation must get a new
+// WebView identity, and messages from its predecessor must be ignored.
+const scoreModule={exports:{}},hooks=[];let index=0;
+const same=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
+const react={createElement:(type,props,...children)=>({type,props,children}),
+ useMemo(fn,deps){const i=index++;if(!same(hooks[i]?.deps,deps))hooks[i]={deps,value:fn()};return hooks[i].value;},
+ useRef(value){const i=index++;return hooks[i]||(hooks[i]={current:value});},
+ useState(value){const i=index++;if(!(i in hooks))hooks[i]=typeof value==="function"?value():value;return [hooks[i],next=>{hooks[i]=typeof next==="function"?next(hooks[i]):next;}];},
+ useLayoutEffect(fn,deps){const i=index++;if(!same(hooks[i]?.deps,deps)){hooks[i]?.cleanup?.();hooks[i]={deps,cleanup:fn()};}},
+ useEffect(fn,deps){react.useLayoutEffect(fn,deps);}};
+vm.runInNewContext(bridge,{module:scoreModule,require:name=>name==="react"?react:name==="react-native"?{View:"View",Text:"Text",StyleSheet:{create:x=>x}}:name==="react-native-webview"?{WebView:"WebView"}:name==="./aligned-score-legacy-ui"?"Legacy":require("../src/"+name.slice(2))});
+let fitted=[];const renderScore=rows=>{index=0;return scoreModule.exports({rows,fitMode:"width",onFitFont:v=>fitted.push(v)}).children[0].props;};
+const oldScore=renderScore(parseSong(source,0,true)),currentScore=renderScore(parseSong(source,2,true));
+assert.notEqual(oldScore.key,currentScore.key);
+oldScore.onMessage({nativeEvent:{data:JSON.stringify({type:"score-fit",fontSize:11})}});assert.equal(fitted.length,0);
+currentScore.onMessage({nativeEvent:{data:JSON.stringify({type:"score-fit",fontSize:13})}});assert.deepEqual(fitted,[13]);
+assert.equal(renderScore(parseSong(source,2,true)).key,currentScore.key);

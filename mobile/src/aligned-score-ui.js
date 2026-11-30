@@ -1,6 +1,6 @@
 const palette=require("./palette");
 const React=require("react");
-const {useMemo,useState,useEffect}=React;
+const {useMemo,useState,useEffect,useRef,useLayoutEffect}=React;
 const {View,Text,StyleSheet}=require("react-native");
 const {WebView}=require("react-native-webview");
 const {scoreHtml,estimateScoreHeight}=require("./web-score-html");
@@ -19,13 +19,18 @@ function AlignedScore({rows=[],fontSize=15,variant="default",onFontSizeChange,fi
  const html=useMemo(()=>scoreHtml(rows,safeFont,{mode:fitMode,height:fitHeight},scoreAssets),[serialized,safeFont,fitMode,fitHeight]);
  // Native height events must not construct a new document source.
  const source=useMemo(()=>({html}),[html]);
+ // A new score document owns its own native surface. Late bridge events
+ // from a replaced notation must not change the current height or zoom.
+ const documentKey=JSON.stringify([serialized,safeFont,fitMode,fitHeight]);
+ const latestSource=useRef(source);
+ useLayoutEffect(()=>{latestSource.current=source;return()=>{latestSource.current=null;};},[source]);
  const [height,setHeight]=useState(()=>estimateScoreHeight(rows,safeFont));
  const [failed,setFailed]=useState(false);
  useEffect(()=>{
-  setHeight(estimateScoreHeight(rows,safeFont));
   setFailed(false);
- },[serialized,safeFont,fitMode,fitHeight]);
+ },[source]);
  const onHeight=e=>{
+  if(latestSource.current!==source)return;
   let value;
   try{value=JSON.parse(e.nativeEvent.data);}catch(_){return;}
   // La WebView avisa solo al terminar el pellizco: no se reinicia en cada movimiento.
@@ -52,6 +57,7 @@ function AlignedScore({rows=[],fontSize=15,variant="default",onFontSizeChange,fi
   h(WebView,{
    // El contenido está generado localmente y la política CSP impide enlaces,
    // peticiones remotas o scripts externos. No carga el sitio de SHALOM.
+   key:documentKey,
    source,
    originWhitelist:["*"],
    javaScriptEnabled:true,
@@ -69,8 +75,8 @@ function AlignedScore({rows=[],fontSize=15,variant="default",onFontSizeChange,fi
    showsHorizontalScrollIndicator:false,
    showsVerticalScrollIndicator:false,
    onMessage:onHeight,
-   onError:()=>setFailed(true),
-   onContentProcessDidTerminate:()=>setFailed(true),
+   onError:()=>{if(latestSource.current===source)setFailed(true);},
+   onContentProcessDidTerminate:()=>{if(latestSource.current===source)setFailed(true);},
    style:[S.web,{height}],
    containerStyle:{height,flex:0},
    accessibilityLabel:"Letra y acordes de SHALOM"
