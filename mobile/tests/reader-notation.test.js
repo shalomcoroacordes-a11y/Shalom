@@ -20,3 +20,10 @@ assert.equal(n.normalizeMode("invalid"),"en");
 assert.equal(n.normalizeMode("roman"),"roman");
 assert.equal(fs.readFileSync(require.resolve("../src/chord-notation"),"utf8"),"// Generated from canonical chord-notation.js. Do not edit.\n"+fs.readFileSync(require.resolve("../../chord-notation"),"utf8"));
 console.log("Public notation: 25 shifts, exact anchors, no mutation, missing-key fallback and shared adapter verified.");
+
+// The original G tonic is invariant when capo 3 uses E shapes.
+const capoSource="(G)Una (C)frase (Bm)más (D)aquí (Am)hoy";
+for(const shift of [-3,0,2,9]){
+ const rows=n.projectReaderRows(parseSong(capoSource,shift,true),capoSource,shift,"roman","G");
+ assert.deepEqual(rows.flatMap(r=>(r.anchors||[]).map(a=>a.chord)),["I","IV","iii","V","ii"]);
+}

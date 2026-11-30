@@ -17,3 +17,8 @@ eq(raw[0].lyricLine,display[0].lyricLine);
 eq(chords.editChord("Una frase",{type:"add",row:0,position:4,chord:n.toCanonical("vi","roman","C")}),"Una (Am)frase");
 eq(chords.editChord("(Bb)Una frase",{type:"replace",row:0,anchor:0,position:0,chord:n.toCanonical("Sib","es")}),"(Bb)Una frase");
 console.log("SHALOM chord notation: "+checked+" assertions; storage and anchor positions unchanged.");
+
+// Web editor supplies the original tonic, never the alternative capo figures.
+const webSource=require("node:fs").readFileSync(require("node:path").join(__dirname,"../admin-pro.js"),"utf8");
+assert.ok(webSource.includes("key:ap$('[name=\"tone\"]')?.value||\"\""));
+assert.deepEqual(["G","C","Bm","D","Am"].map(c=>n.format(c,"roman","G")),["I","IV","iii","V","ii"]);

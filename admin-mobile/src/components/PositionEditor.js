@@ -36,7 +36,7 @@ function PositionEditor({value,font,fitWidth,viewRevision,onZoom,onChange,embedd
  return h(View,{style:{...(embedded?{}:{flex:1}),gap:8}},
   h(Text,{style:S.note},active?active.target+" · Comprueba antes de confirmar.":"Toca una letra para agregar un acorde. Selecciona uno existente para cambiarlo, moverlo o eliminarlo."),
   h(View,{style:{flexDirection:"row",flexWrap:"wrap",gap:7}},...[["en","Inglés"],["es","Español"],["roman","Romano"]].map(([id,label])=>action(label,()=>switchMode(id),{selected:mode===id,disabled:!!active||id==="roman"&&!hasKey}))),
-  mode==="roman"||!hasKey?h(Text,{style:S.note},hasKey?"Grados respecto de "+musicalKey+" (escala mayor de referencia). / indica el bajo.":"Indica el tono de las figuras para usar grados romanos."):null,
+  mode==="roman"||!hasKey?h(Text,{style:S.note},hasKey?"Grados respecto al tono original "+musicalKey+" (escala mayor de referencia). / indica el bajo.":"Indica el tono original para usar grados romanos."):null,
   h(ScorePreview,{key:attempt,value:active?.next??value,font,fitWidth,viewRevision,onZoom,embedded,notationMode:mode,musicalKey,onPosition:active?undefined:propose,onSelection:select,onReady:available=>{setReady(available?true:"timeout");setError(available?"":"No se pudo conectar el lector proporcional. Pulsa Reintentar.");}}),
   !active&&chosen?h(View,{style:{gap:7}},
    h(Text,{style:S.note},(isChord?"Acorde: "+chosen.chord+" · ":"")+describePosition(value,chosen)),

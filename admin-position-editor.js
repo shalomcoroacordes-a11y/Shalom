@@ -12,7 +12,7 @@
   const panel=dialog.querySelector(".admin-position-score"),status=dialog.querySelector("[data-status]"),get=name=>dialog.querySelector("[data-"+name+"]");
   let value=source,pending=null,selection=null,undo=null,controller=null,mode="en";
   const notationSelect=get("notation");notationSelect.querySelector('option[value="roman"]').disabled=!notation.hasKey(key);
-  get("key").textContent=notation.hasKey(key)?"Grados respecto de "+key+" (escala mayor de referencia). / indica el bajo.":"Indica una tonalidad de las figuras para usar grados romanos.";
+  get("key").textContent=notation.hasKey(key)?"Grados respecto al tono original "+key+" (escala mayor de referencia). / indica el bajo.":"Indica el tono original para usar grados romanos.";
   if(!notation.hasKey(key))get("key").hidden=false;
   const format=chord=>notation.format(chord,mode,key);
   function controls(){const note=selection?.type==="chord-selected";get("left").disabled=!note||!!pending;get("right").disabled=!note||!!pending;get("add").disabled=!selection||!!pending;get("replace").disabled=!note||!!pending;get("remove").disabled=!note||!!pending;get("symbol").disabled=!!pending;get("clear").disabled=!!pending;get("cancel").disabled=!pending;get("confirm").disabled=!pending;get("undo").disabled=!undo||!!pending;notationSelect.disabled=!!pending;}

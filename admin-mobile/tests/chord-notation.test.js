@@ -22,3 +22,14 @@ assert.equal(editChord("Una frase",{type:"add",row:0,position:4,chord:n.editSymb
 assert.equal(editChord("(Bb)Una frase",{type:"replace",row:0,anchor:0,chord:n.editSymbol("Sol/Si","es","C","Bb")}),"(G/B)Una frase");
 assert.equal(n.hasKey(""),false);
 console.log("Admin notation: canonical generated adapter, exact anchors, render and input parity.");
+
+// Exercise the real form boundary: stored lyrics always use the original tonic.
+const vm=require("node:vm"),fieldModule={exports:{}};
+const h=(type,props,...children)=>({type,props,children});
+vm.runInNewContext(fs.readFileSync(require.resolve("../src/components/EditorFields"),"utf8"),{module:fieldModule,require:id=>id==="react"?{createElement:h}:id==="../model"?{OPTIONS:{}}:id==="./LyricsEditor"?"LyricsEditor":{}});
+for(const form of [{tone:"G",capo_position:0,capo_key:""},{tone:"G",capo_position:3,capo_key:"E"},{tone:"",capo_position:3,capo_key:"E"}]){
+ const element=fieldModule.exports.Field({spec:["lyrics","Letra","multiline"],form:{...form,lyrics:"(G)Una (C)frase"},onChange(){}});
+ assert.equal(element.props.musicalKey,form.tone);
+ assert.equal(n.format("G","roman",element.props.musicalKey),form.tone?"I":"G");
+ if(form.tone)assert.equal(n.editSymbol("IV","roman",element.props.musicalKey),"C");
+}
