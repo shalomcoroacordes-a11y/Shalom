@@ -1,10 +1,13 @@
 /* El trabajador solamente guarda archivos públicos de SHALOM Offline.
    No intercepta el administrador ni almacena respuestas privadas de Supabase. */
-const VERSION = "shalom-offline-shell-v39-studio-inter";
+const VERSION = "shalom-offline-shell-v40-catalog-incremental";
 const ASSETS = [
   "./offline.html",
   "./offline.css",
   "./offline.js",
+  "./mobile/src/catalog-delta-core.js",
+  "./mobile/src/catalog-incremental-sync.js",
+  "./mobile/src/studio-catalog.js",
   "./offline-capo.js",
   "./song-chords.js",
   "./assets/fonts/inter.css",
@@ -37,7 +40,7 @@ const ASSETS = [
 const ASSET_PATHS = new Set(ASSETS.map((path) => new URL(path, self.registration.scope).pathname));
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION)
-    .then((cache) => cache.addAll(ASSETS))
+    .then((cache) => cache.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"}))))
     .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
