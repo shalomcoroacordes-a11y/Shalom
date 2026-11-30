@@ -73,7 +73,7 @@ begin
  if new_public then perform shalom_sync_internal.mark_change(TG_TABLE_NAME,new_id); end if;
  -- A song revision change can hide a previously visible Studio arrangement.
  if TG_TABLE_NAME='songs' then
-  if old_id is not null and old_id is distinct from new_id then
+  if old_id is not null and (TG_OP='DELETE' or old_id is distinct from new_id) then
    perform shalom_sync_internal.mark_change('song_studio_arrangements',old_id);
   end if;
   if new_id is not null then perform shalom_sync_internal.mark_change('song_studio_arrangements',new_id); end if;

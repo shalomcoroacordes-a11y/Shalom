@@ -70,6 +70,8 @@ insert into public.songs values('00000000-0000-0000-0000-000000000001','Mí(A)ra
 insert into public.song_categories values('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001');
 insert into public.song_studio_arrangements values('00000000-0000-0000-0000-000000000001','2026-01-01T00:00:00Z','{"v":1}');
 insert into public.medleys values('00000000-0000-0000-0000-000000000003',true,'Publicado');
+insert into public.songs values('00000000-0000-0000-0000-000000000007','Canto previo sin cambios','2026-01-01T00:00:00Z');
+insert into public.song_studio_arrangements values('00000000-0000-0000-0000-000000000007','2026-01-01T00:00:00Z','{"v":1}');
 \ir ../../docs/catalog-sync/public-journal.draft.sql
 create function public.test_assert(ok boolean,msg text) returns void language plpgsql security invoker as $$begin if ok is distinct from true then raise exception 'Assertion failed: %',msg; end if; end$$;
 select public.test_assert((public.shalom_catalog_status()->>'revision')='0','initial cursor');
@@ -115,6 +117,12 @@ select public.test_assert(not exists(select 1 from public.shalom_catalog_changes
 update public.repertoires set is_published=true,title='Public title' where id='00000000-0000-0000-0000-000000000005';
 select public.test_assert(public.shalom_catalog_public_row('repertoires','00000000-0000-0000-0000-000000000005')->>'title'='Public title','published draft');
 update public.repertoires set is_published=false,title='SECRET AGAIN' where id='00000000-0000-0000-0000-000000000005';
+-- Delete a song that predates the journal and never received an update.
+select revision as before_old_delete from public.shalom_catalog_clock \gset
+delete from public.songs where id='00000000-0000-0000-0000-000000000007';
+set role anon;
+select public.test_assert(exists(select 1 from jsonb_array_elements(public.shalom_catalog_delta(:'epoch',:'before_old_delete')->'changes') c where c->>'table'='song_studio_arrangements' and c->>'id'='00000000-0000-0000-0000-000000000007' and c->>'operation'='delete'),'untouched bootstrap Studio tombstone');
+reset role;
 -- Cascading song deletion and its Studio/category links.
 delete from public.songs where id='00000000-0000-0000-0000-000000000001';
 set role anon;
