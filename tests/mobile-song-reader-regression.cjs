@@ -8,7 +8,7 @@ const favorites=fs.readFileSync("mobile/src/favorites.js","utf8");
 
 const reader=readers.slice(readers.indexOf("function SongReader("));
 assert.match(app,/h\(SongReader,\{/);
-assert.ok(reader.includes("const parsed=parseSong(song.lyrics"),"The native reader must render the downloaded lyrics");
+assert.ok(reader.includes("const parsed=projectReaderRows(parseSong(song.lyrics"),"The native reader must render the downloaded lyrics");
 const grid=fs.readFileSync("mobile/src/aligned-score-ui.js","utf8");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/row\.kind==="section"/,"Shared web score renders verse and chorus labels");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/row\.chordLine\|\|/,"Original chord lines are preserved");
