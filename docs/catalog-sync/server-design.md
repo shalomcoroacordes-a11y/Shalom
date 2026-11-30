@@ -1,0 +1,11 @@
+# Server draft — public incremental catalog
+
+This is a review artifact, not a migration and not applied to production.
+
+The schema uses the 12 verified public catalog tables, all UUID keys; Studio uses song_id. Draft medleys/repertoires are excluded by explicit publication filters even for an admin session. Studio payload is returned only for the matching song revision. Historical payloads are never stored. Journal entries coalesce by key; deleted keys remain as tombstones. A change in songs also marks the Studio key, including when no Studio row exists. A deleted public collection may leave its formerly public UUID as a tombstone. No messages, user collections, sessions or roles enter this feed.
+
+The transactional singleton clock serializes revision allocation until commit. A concurrent page with a different clock must be discarded and retried from the saved cursor. Bootstrap must compare status before and after all pages. The epoch must be rotated after restoring or replacing the catalog, before serving clients. No automatic pruning yet: pruning needs a floor revision and explicit full-download recovery. A write-heavy workload can contend on the singleton clock; monitor lock waits and retry deadlocks at transaction boundaries. Trigger ownership and grants must be inspected on an isolated database. TRUNCATE is deliberately rejected; define a safe maintenance procedure before deployment.
+
+The public SQL functions use SECURITY INVOKER and fixed table references. The internal trigger uses SECURITY DEFINER only to record changes for authorized writes already permitted by the original table's RLS; schema usage and execution are revoked from API roles. No change to original catalog write permissions is intended. Audit direct row function exposure and all SELECT column privileges before applying; if future private columns/policies are introduced, explicitly update the public projection and invalidate the feed.
+
+Validation still required: actual PostgreSQL execution; grants and RLS for anon/authenticated/admin; insert/update/delete and rollback; publish/unpublish, never-published drafts; song revision invalidation and cascades; concurrent transactions and pagination restart; full bootstrap, epoch reset, restore, interrupted downloads; load and retention tests. No production SQL executed. The app does not use the draft yet.
