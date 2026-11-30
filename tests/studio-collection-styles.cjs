@@ -14,7 +14,9 @@ for(const [page,bundle] of [["popurris.html","medleys.css?v=1"],["repertorios.ht
  assert.ok(html.indexOf(bundle)<html.indexOf("studio-collection-web.css"));
  assert.match(html,/src="studio-collection-web\.js\?v=4"/);assert.match(html,/src="song-capo-core\.js\?v=1"/);
 }
-assert.match(sw,/shalom-offline-shell-v39-studio-inter/);
+const cacheVersion=Number(sw.match(/shalom-offline-shell-v(\d+)-/)[1]);
+assert.ok(cacheVersion>=40,"Cache revision must include the incremental shell");
+for(const path of ["mobile/src/catalog-delta-core.js","mobile/src/catalog-incremental-sync.js","mobile/src/studio-catalog.js"])assert.ok(sw.includes('"./'+path+'"'),"Cache includes "+path);
 assert.match(sw,/"\.\/studio-collection-web\.css"/);
 const dialogs=[],opened=[];
 function element(tag){
