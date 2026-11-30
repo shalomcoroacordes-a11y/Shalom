@@ -1,0 +1,41 @@
+name: SHALOM isolated catalog journal
+on:
+  pull_request:
+    paths:
+      - 'docs/catalog-sync/**'
+      - 'tests/sql/catalog-journal.sql'
+      - 'tests/catalog-delta-core.cjs'
+      - 'mobile/src/catalog-delta-core.js'
+      - '.github/workflows/catalog-journal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: shalom_catalog_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shalom_catalog_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test pure incremental catalog core
+        run: node tests/catalog-delta-core.cjs
+      - name: Test catalog journal with synthetic PostgreSQL fixtures
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: disposable-test-only
+          PGDATABASE: shalom_catalog_test
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/catalog-journal.sql
