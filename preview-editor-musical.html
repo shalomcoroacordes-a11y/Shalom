@@ -84,18 +84,22 @@ body.song-hide-chords .score-proportional .score-instrumental { display: none; }
 <span class="tag">Datos ficticios</span><h1>Editar canto</h1>
 <p class="admin-note">Prueba los controles reales del editor musical. Los cambios solo permanecen en esta página y no se publican.</p>
 <label for="title">Título</label><input id="title" value="Canto de prueba">
+<label for="tone">Tono original</label><input id="tone" value="C" placeholder="Ej. C, Am, Bb">
 <label for="artist">Artista principal</label><select id="artist"><option value="a">Coro de ejemplo</option><option value="b">Artista B</option><option value="c">Artista C</option></select>
 <details class="admin-collaborators" style="margin-top:12px"><summary>Colaboradores <span id="count">0</span></summary><input id="filter" placeholder="Buscar colaborador"><div class="admin-check-list" id="collabs"></div></details>
 <section><h2>Letra y acordes</h2><div class="admin-musical-tabs"><button type="button" class="song-btn secondary" id="letterTab" aria-pressed="true">Letra</button><button type="button" class="song-btn secondary" id="musicTab" aria-pressed="false">Editor musical</button></div>
-<div id="textPanel"><div id="sections" class="admin-inline-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div><textarea id="lyrics" aria-label="Letra y acordes">[Verso 1]
-(C)Cantamos con (G)alegría
+<div id="textPanel"><div id="sections" class="admin-inline-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div><p class="admin-note">Edición tradicional: escribe los acordes en el renglón superior. También puedes colocarlos tocando la letra en Editor musical.</p><textarea id="lyrics" aria-label="Letra y acordes">[Verso 1]
+C             G
+Cantamos con alegría
 Una frase sin acordes
 
 [Coro]
-(F)Caminamos (Am)unidos
-(G)Con esperanza y (C)paz</textarea></div>
+F          Am
+Caminamos unidos
+G               C
+Con esperanza y paz</textarea></div>
 <div id="musicPanel" class="admin-position-inline" hidden></div><p id="status" class="admin-note" role="status"></p></section>
-<section><h2>Vista previa del borrador</h2><div id="preview" style="overflow:auto;font-size:18px"></div><p class="notice">No se guardan datos en Supabase. El resto de la interfaz es una muestra, no el Admin completo.</p><button class="song-btn secondary" id="reset">Restablecer ejemplo</button></section>
+<section><h2>Vista previa del borrador</h2><label for="previewNotation">Notación de lectura</label><select id="previewNotation"><option value="en">Inglés</option><option value="es">Español</option><option value="roman">Romano</option></select><p class="admin-note" id="previewKey" hidden></p><div id="preview" style="overflow:auto;font-size:18px"></div><p class="notice">No se guardan datos en Supabase. El resto de la interfaz es una muestra, no el Admin completo.</p><button class="song-btn secondary" id="reset">Restablecer ejemplo</button></section>
 </main>
 <script>
 /* Un mismo intérprete de acordes para el editor y la página pública de SHALOM.
@@ -656,23 +660,110 @@ function describePosition(value,message){
 
 </script>
 <script>
+/* Presentation/input adapter. Stored chord symbols and character anchors remain canonical English. */
+(function(root,factory){
+ const api=factory();
+ if(typeof module==="object"&&module.exports)module.exports=api;
+ else root.ShalomChordNotation=api;
+})(globalThis,function(){
+ "use strict";
+ const letters=["C","D","E","F","G","A","B"],es=["Do","Re","Mi","Fa","Sol","La","Si"];
+ const natural=[0,2,4,5,7,9,11],degrees=["I","II","III","IV","V","VI","VII"];
+ const suffix=/^(?:maj(?:7|9|11|13)?|m(?:maj7|[0-9]*)?|min(?:[0-9]*)?|sus[24]?|add\d+|dim7?|aug|\+|-|[0-9]*)?$/;
+ const clean=s=>String(s??"").trim().replaceAll("♭","b").replaceAll("♯","#");
+ const mod=(n,m)=>((n%m)+m)%m;
+ function note(s){
+  const m=/^(Do|Re|Mi|Fa|Sol|La|Si|[A-G])([#b]?)$/.exec(clean(s));
+  if(!m)return null;
+  const i=letters.includes(m[1])?letters.indexOf(m[1]):es.indexOf(m[1]);
+  return {i,a:m[2],pitch:mod(natural[i]+(m[2]==="#"?1:m[2]==="b"?-1:0),12),name:letters[i]+m[2]};
+ }
+ function parts(s){
+  const m=/^(Do|Re|Mi|Fa|Sol|La|Si|[A-G])([#b]?)([^/]*)(?:\/(Do|Re|Mi|Fa|Sol|La|Si|[A-G])([#b]?))?$/.exec(clean(s));
+  if(!m||!suffix.test(m[3]))throw Error("Escribe un acorde válido, por ejemplo Em, Mim o Bb.");
+  return {root:note(m[1]+m[2]),quality:m[3],bass:m[4]?note(m[4]+m[5]):null};
+ }
+ function tonic(key){
+  const m=/^(Do|Re|Mi|Fa|Sol|La|Si|[A-G])([#b]?)(?:m|min| mayor| menor)?$/.exec(clean(key));
+  return m?note(m[1]+m[2]):null;
+ }
+ function degree(n,t){
+  const i=mod(n.i-t.i,7),d=mod(n.pitch-t.pitch-natural[i]+6,12)-6;
+  if(Math.abs(d)>1)return null;
+  return (d===1?"#":d===-1?"b":"")+degrees[i];
+ }
+ function rootForDegree(acc,roman,t){
+  const idx=degrees.indexOf(roman.toUpperCase());
+  if(idx<0)throw Error("Grado romano inválido.");
+  const i=mod(t.i+idx,7),pitch=mod(t.pitch+natural[idx]+(acc==="#"?1:acc==="b"?-1:0),12);
+  const d=mod(pitch-natural[i]+6,12)-6;
+  if(Math.abs(d)>1)throw Error("Este grado requiere doble alteración. Usa el nombre del acorde en inglés.");
+  return letters[i]+(d===1?"#":d===-1?"b":"");
+ }
+ function romanPart(s,t,allowQuality){
+  const m=/^([#b]?)(VII|III|VI|IV|II|V|I|vii|iii|vi|iv|ii|v|i)(.*)$/.exec(s);
+  if(!m||(!allowQuality&&m[3])||(allowQuality&&!suffix.test(m[3])))throw Error("Escribe un grado válido: I, ii, V7, bVII o vi.");
+  let q=m[3];
+  if(allowQuality&&m[2]===m[2].toLowerCase()&&!/^(?:m(?!aj)|dim)/.test(q))q="m"+q;
+  if(!suffix.test(q))throw Error("Tipo de acorde romano inválido.");
+  return rootForDegree(m[1],m[2],t)+q;
+ }
+ function toCanonical(input,mode="en",key=""){
+  const s=clean(input);
+  if(mode==="roman"){
+   const t=tonic(key);
+   if(!t)throw Error("Indica primero el tono original del canto.");
+   const p=s.split("/");
+   if(p.length>2||p.length===2&&!p[1])throw Error("Usa un solo bajo después de /.");
+   // Slash in the editor always identifies an explicit bass, not a secondary dominant.
+   return romanPart(p[0],t,true)+(p[1]?"/"+romanPart(p[1],t,false):"");
+  }
+  const p=parts(s);
+  return p.root.name+p.quality+(p.bass?"/"+p.bass.name:"");
+ }
+ function format(chord,mode="en",key=""){
+  if(mode==="en")return chord;
+  try{
+   const p=parts(chord),name=n=>es[n.i]+n.a;
+   if(mode==="es")return name(p.root)+p.quality+(p.bass?"/"+name(p.bass):"");
+   if(mode!=="roman")return chord;
+   const t=tonic(key);if(!t)return chord;
+   let d=degree(p.root,t),q=p.quality;
+   const bass=p.bass?degree(p.bass,t):"";
+   if(!d||(p.bass&&!bass))return chord;
+   if(q.startsWith("min")){d=d.toLowerCase();q=q.slice(3);}
+   else if(q.startsWith("m")&&!q.startsWith("maj")){d=d.toLowerCase();q=q.slice(1);}
+   else if(q.startsWith("dim"))d=d.toLowerCase();
+   return d+q+(bass?"/"+bass:"");
+  }catch(_){return chord;}
+ }
+ return Object.freeze({format,toCanonical,hasKey:key=>!!tonic(key)});
+});
+
+</script>
+<script>
 /* Browser controller: draft-only edits using the canonical parser and shared gesture. */
 (function(root){
  const doc=root.document;
- async function mount(host,{source,onApply,isCurrent=()=>true}){
-  const chords=root.ShalomChords,reader=root.ShalomScoreReader,gestures=root.ShalomPositionGesture;
-  if(!chords||!reader||!gestures)throw Error("El editor visual no está disponible.");
+ async function mount(host,{source,onApply,key="",isCurrent=()=>true}){
+  const chords=root.ShalomChords,reader=root.ShalomScoreReader,gestures=root.ShalomPositionGesture,notation=root.ShalomChordNotation;
+  if(!chords||!reader||!gestures||!notation)throw Error("El editor visual no está disponible.");
   if(!await reader.loadFont())throw Error("No se pudo cargar la tipografía del lector.");
   if(!host.isConnected||!isCurrent())throw Error("El borrador cambió. Vuelve a abrir el editor.");
   const dialog=host;
-  dialog.innerHTML='<div class="admin-position-head"><h2>Editor musical</h2><div class="admin-position-head-actions"><button type="button" data-expand class="song-btn secondary" aria-expanded="false">⤢ Ampliar</button><button type="button" data-close class="song-btn secondary">Listo</button></div></div><p class="admin-note" data-status aria-live="polite">Toca una letra para agregar un acorde, o selecciona uno existente para editarlo.</p><div class="admin-position-score"></div><div class="admin-chord-entry"><input data-symbol aria-label="Nombre del acorde" placeholder="Ej. Em, Bb, G/B" autocomplete="off"><button type="button" class="song-btn secondary" data-add>＋ Acorde</button><button type="button" class="song-btn secondary" data-replace>Cambiar</button><button type="button" class="song-btn secondary" data-remove>Eliminar</button><button type="button" class="song-btn secondary" data-clear>Seleccionar letra</button></div><div class="admin-inline-actions"><button type="button" class="song-btn secondary" data-left>←</button><button type="button" class="song-btn secondary" data-right>→</button><button type="button" class="song-btn secondary" data-cancel>Cancelar</button><button type="button" class="song-btn" data-confirm>Confirmar posición</button><button type="button" class="song-btn secondary" data-undo>Deshacer</button></div>';
+  dialog.innerHTML='<div class="admin-position-head"><h2>Editor musical</h2><div class="admin-position-head-actions"><button type="button" data-expand class="song-btn secondary" aria-expanded="false">⤢ Ampliar</button><button type="button" data-close class="song-btn secondary">Listo</button></div></div><p class="admin-note" data-status aria-live="polite">Toca una letra para agregar un acorde, o selecciona uno existente para editarlo.</p><label class="admin-note">Notación <select data-notation aria-label="Notación de acordes"><option value="en">Inglés · C D E</option><option value="es">Español · Do Re Mi</option><option value="roman">Romano · I II III</option></select></label><p class="admin-note" data-key hidden></p><div class="admin-position-score"></div><div class="admin-chord-entry"><input data-symbol aria-label="Nombre del acorde" placeholder="Ej. Em, Bb, G/B" autocomplete="off"><button type="button" class="song-btn secondary" data-add>＋ Acorde</button><button type="button" class="song-btn secondary" data-replace>Cambiar</button><button type="button" class="song-btn secondary" data-remove>Eliminar</button><button type="button" class="song-btn secondary" data-clear>Seleccionar letra</button></div><div class="admin-inline-actions"><button type="button" class="song-btn secondary" data-left>←</button><button type="button" class="song-btn secondary" data-right>→</button><button type="button" class="song-btn secondary" data-cancel>Cancelar</button><button type="button" class="song-btn" data-confirm>Confirmar posición</button><button type="button" class="song-btn secondary" data-undo>Deshacer</button></div>';
 
   const panel=dialog.querySelector(".admin-position-score"),status=dialog.querySelector("[data-status]"),get=name=>dialog.querySelector("[data-"+name+"]");
-  let value=source,pending=null,selection=null,undo=null,controller=null;
-  function controls(){const note=selection?.type==="chord-selected";get("left").disabled=!note||!!pending;get("right").disabled=!note||!!pending;get("add").disabled=!selection||!!pending;get("replace").disabled=!note||!!pending;get("remove").disabled=!note||!!pending;get("symbol").disabled=!!pending;get("clear").disabled=!!pending;get("cancel").disabled=!pending;get("confirm").disabled=!pending;get("undo").disabled=!undo||!!pending;}
-  function render(){controller?.clear();const top=panel.scrollTop,left=panel.scrollLeft;reader.render(panel,pending?.next??value);panel.scrollTop=top;panel.scrollLeft=left;controls();}
-  function propose(message){if(pending)return;try{const next=message.type==="chord-position"?chords.applyPosition(value,message):chords.editChord(value,message);if(next===value)return;pending={next,target:chords.describePosition(value,message)};status.textContent=pending.target+" · Comprueba antes de confirmar.";render();}catch(error){status.textContent=error.message;}}
+  let value=source,pending=null,selection=null,undo=null,controller=null,mode="en";
+  const notationSelect=get("notation");notationSelect.querySelector('option[value="roman"]').disabled=!notation.hasKey(key);
+  get("key").textContent=notation.hasKey(key)?"Grados respecto de "+key+" (escala mayor de referencia). / indica el bajo.":"Indica una tonalidad de las figuras para usar grados romanos.";
+  if(!notation.hasKey(key))get("key").hidden=false;
+  const format=chord=>notation.format(chord,mode,key);
+  function controls(){const note=selection?.type==="chord-selected";get("left").disabled=!note||!!pending;get("right").disabled=!note||!!pending;get("add").disabled=!selection||!!pending;get("replace").disabled=!note||!!pending;get("remove").disabled=!note||!!pending;get("symbol").disabled=!!pending;get("clear").disabled=!!pending;get("cancel").disabled=!pending;get("confirm").disabled=!pending;get("undo").disabled=!undo||!!pending;notationSelect.disabled=!!pending;}
+  function render(){controller?.clear();const top=panel.scrollTop,left=panel.scrollLeft;reader.render(panel,pending?.next??value,{transpose:format});panel.scrollTop=top;panel.scrollLeft=left;controls();}
+  function propose(message){if(pending)return;try{if(["add","replace"].includes(message.type)){const original=chords.sourceRows(value)[message.row]?.row.anchors?.[message.anchor]?.chord;const input=message.chord.trim();message={...message,chord:message.type==="replace"&&original&&input===format(original)?original:notation.toCanonical(input,mode,key)};}const next=message.type==="chord-position"?chords.applyPosition(value,message):chords.editChord(value,message);if(next===value)return;pending={next,target:chords.describePosition(value,message)};status.textContent=pending.target+" · Comprueba antes de confirmar.";render();}catch(error){status.textContent=error.message;}}
   function receive(message){if(pending)return false;if(message.type==="chord-selected"||message.type==="lyric-selected"){selection=message;get("symbol").value=message.chord||"";status.textContent=(message.chord?"Acorde: "+message.chord+" · ":"")+chords.describePosition(value,message);controls();}else if(message.type==="chord-position")propose(message);return true;}
+  notationSelect.addEventListener("change",()=>{if(pending)return;mode=notationSelect.value;selection=null;get("symbol").value="";get("symbol").placeholder=mode==="es"?"Ej. Mim, Sib, Sol/Si":mode==="roman"?"Ej. ii, V7, vi":"Ej. Em, Bb, G/B";get("key").hidden=mode!=="roman"&&notation.hasKey(key);status.textContent="Selecciona una letra o un acorde.";render();});
   for(const type of ["add","replace","remove"])get(type).addEventListener("click",()=>selection&&propose({...selection,type,chord:get("symbol").value.trim()}));
   get("symbol").addEventListener("keydown",event=>{if(event.key==="Enter")event.preventDefault();});
   get("clear").addEventListener("click",()=>{controller?.clear();selection=null;get("symbol").value="";status.textContent="Toca una letra para colocar el acorde.";controls();});
@@ -780,11 +871,12 @@ const get=id=>document.getElementById(id),textarea=get("lyrics"),initial=textare
 const names=[["a","Coro de ejemplo"],["b","Artista B"],["c","Artista C"],["d","Grupo D"]];let collaborators=[],session=null,generation=0;
 function drawCollaborators(){const principal=get("artist").value,query=get("filter").value.toLowerCase();const list=get("collabs");list.replaceChildren();for(const [id,name] of names){if(id===principal)continue;if(query&&!name.toLowerCase().includes(query)&&!collaborators.includes(id))continue;const label=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.checked=collaborators.includes(id);box.addEventListener("change",()=>{collaborators=ShalomAdminSongDraft.mergeCollaborators(collaborators,[{id,checked:box.checked}],principal);drawCollaborators()});label.append(box,document.createTextNode(name));list.append(label);}get("count").textContent=String(collaborators.length);}
 get("filter").addEventListener("input",drawCollaborators);get("artist").addEventListener("change",()=>{collaborators=ShalomAdminSongDraft.mergeCollaborators(collaborators,[],get("artist").value);drawCollaborators()});drawCollaborators();
-async function refresh(){try{if(!await ShalomScoreReader.loadFont())throw Error("No se pudo cargar Inter. Vuelve a cargar esta página para recuperar la fuente local.");ShalomScoreReader.render(get("preview"),textarea.value);}catch(e){status.textContent=e.message;}}
+async function refresh(){try{if(!await ShalomScoreReader.loadFont())throw Error("No se pudo cargar Inter. Vuelve a cargar esta página para recuperar la fuente local.");const key=get("tone").value.trim(),mode=get("previewNotation").value;get("previewNotation").querySelector('option[value="roman"]').disabled=!ShalomChordNotation.hasKey(key);if(mode==="roman"&&!ShalomChordNotation.hasKey(key))get("previewNotation").value="en";get("previewKey").hidden=get("previewNotation").value!=="roman";get("previewKey").textContent="Grados respecto de "+key+" (escala mayor de referencia). / indica el bajo.";ShalomScoreReader.render(get("preview"),textarea.value,{transpose:chord=>ShalomChordNotation.format(chord,get("previewNotation").value,key)});}catch(e){status.textContent=e.message;}}
 function showText(){generation++;session?.destroy();session=null;host.hidden=true;get("textPanel").hidden=false;get("letterTab").setAttribute("aria-pressed","true");get("musicTab").setAttribute("aria-pressed","false");get("musicTab").disabled=false;}
 get("letterTab").addEventListener("click",showText);
-get("musicTab").addEventListener("click",async()=>{if(!host.hidden)return;const current=++generation;host.hidden=false;get("textPanel").hidden=true;get("musicTab").disabled=true;get("letterTab").setAttribute("aria-pressed","false");get("musicTab").setAttribute("aria-pressed","true");status.textContent="";try{const s=await ShalomAdminChordEditor.mount(host,{source:textarea.value,isCurrent:()=>current===generation&&!host.hidden,onApply(next,previous){if(textarea.value!==previous)throw Error("El borrador cambió.");textarea.value=next;refresh();}});if(current!==generation){s.destroy();return;}session=s;host.querySelector("[data-close]").addEventListener("click",showText);}catch(e){if(current===generation){showText();status.textContent=e.message;}}finally{if(current===generation)get("musicTab").disabled=false;}});
+get("tone").addEventListener("change",()=>{showText();refresh();});get("previewNotation").addEventListener("change",refresh);
+get("musicTab").addEventListener("click",async()=>{if(!host.hidden)return;const current=++generation;host.hidden=false;get("textPanel").hidden=true;get("musicTab").disabled=true;get("letterTab").setAttribute("aria-pressed","false");get("musicTab").setAttribute("aria-pressed","true");status.textContent="";try{const s=await ShalomAdminChordEditor.mount(host,{source:textarea.value,key:get("tone").value.trim(),isCurrent:()=>current===generation&&!host.hidden,onApply(next,previous){if(textarea.value!==previous)throw Error("El borrador cambió.");textarea.value=next;refresh();}});if(current!==generation){s.destroy();return;}session=s;host.querySelector("[data-close]").addEventListener("click",showText);}catch(e){if(current===generation){showText();status.textContent=e.message;}}finally{if(current===generation)get("musicTab").disabled=false;}});
 for(const name of ["Intro","Verso","Pre-coro","Coro","Puente","Final"]){const button=document.createElement("button");button.type="button";button.className="song-btn secondary";button.textContent="+ "+name;button.addEventListener("click",()=>{textarea.setRangeText("\n["+name+"]\n",textarea.selectionStart,textarea.selectionEnd,"end");textarea.focus();refresh()});get("sections").append(button);}
-textarea.addEventListener("input",refresh);get("reset").addEventListener("click",()=>{showText();textarea.value=initial;collaborators=[];get("artist").value="a";get("filter").value="";drawCollaborators();refresh()});refresh();
+textarea.addEventListener("input",refresh);get("reset").addEventListener("click",()=>{showText();textarea.value=initial;get("tone").value="C";get("previewNotation").value="en";collaborators=[];get("artist").value="a";get("filter").value="";drawCollaborators();refresh()});refresh();
 })();
 </script></body></html>
