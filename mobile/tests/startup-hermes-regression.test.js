@@ -25,6 +25,7 @@ const sandbox={
   if(name==="expo-file-system")return {File:MockFile,Paths:{document:"private"}};
   if(name==="./config")return metadata;
   if(name==="./preference-core")return require("../src/preference-core");
+  if(name==="./catalog-snapshot-marker")return require("../src/catalog-snapshot-marker");
   throw Error("Unexpected import: "+name);
  },
  Date,Math,JSON,String,Number,Set,Object,Array

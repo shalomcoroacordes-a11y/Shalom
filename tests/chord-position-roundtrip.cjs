@@ -68,9 +68,10 @@ async function run(){
  const publicSync=load("mobile/src/sync.js",{
   "@react-native-community/netinfo":{default:{fetch:async()=>({isConnected:true,isInternetReachable:true,type:"wifi"})}},
   "./config":{SUPABASE_URL:"https://example.invalid",PUBLISHABLE_KEY:"public",TABLES:["songs"]},
-  "./database":{commitCatalog:async data=>{downloaded=data;return nextRevision;}},
+  "./database":{getCatalog:async()=>({data:{songs:[]},cursor:null}),commitCatalog:async data=>{downloaded=data;return nextRevision;}},
+  "./catalog-incremental-sync":require("../mobile/src/catalog-incremental-sync"),
   "./studio-catalog":{attachArrangements}
- },{fetch:async url=>url.includes("/song_studio_arrangements?")?response([]):response([server]),AbortController,setTimeout,clearTimeout});
+ },{fetch:async url=>url.includes("/rpc/shalom_catalog_status")?response({code:"PGRST202"},404):url.includes("/song_studio_arrangements?")?response([]):response([server]),AbortController,setTimeout,clearTimeout});
  await publicSync.syncAll({manual:true});
  const publicSong=buildCatalog(downloaded).songs[0];
  assert.equal(publicSong.lyrics,edited);assert.equal(publicSong.updated_at,nextRevision);

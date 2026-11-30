@@ -1,6 +1,7 @@
 const NetInfo = require("@react-native-community/netinfo").default;
 const { SUPABASE_URL, PUBLISHABLE_KEY, TABLES } = require("./config");
-const { commitCatalog } = require("./database");
+const { commitCatalog, getCatalog } = require("./database");
+const incremental=require("./catalog-incremental-sync");
 const PAGE_SIZE = 250;
 const REQUEST_TIMEOUT_MS = 30000;
 
@@ -69,12 +70,69 @@ async function allRows(table, onBatch, idField="id", optional=false) {
   }
 }
 
-async function syncAll({ wifiOnly = true, manual = false, onProgress } = {}) {
+async function rpc(name,args){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),REQUEST_TIMEOUT_MS);
+ try{
+  const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/"+name,{
+   method:"POST",signal:controller.signal,headers:{apikey:PUBLISHABLE_KEY,accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(args)
+  });
+  if(!response.ok){
+   const body=await response.json().catch(()=>null);
+   const error=Error("No se pudo consultar "+name+" ("+response.status+").");
+   if(name==="shalom_catalog_status"&&response.status===404&&body?.code==="PGRST202")error.code="CATALOG_RPC_MISSING";
+   throw error;
+  }
+  return await response.json();
+ }catch(error){
+  if(controller.signal.aborted)throw Error("La consulta de catálogo tardó demasiado. Inténtalo de nuevo con una conexión estable.");
+  throw error;
+ }finally{clearTimeout(timer)}
+}
+async function fetchRaw(keys,onProgress){
+ const data={},tables=Object.keys(keys);
+ for(const [index,table] of tables.entries()){
+  onProgress?.({index:index+1,total:tables.length,table});
+  data[table]=await allRows(table,null,keys[table]);
+ }
+ return data;
+}
+// Serialize entire downloads, not merely writes. A later request cannot
+// overwrite a newer catalogue with a snapshot captured earlier.
+let syncQueue=Promise.resolve();
+function syncAll(options={}){
+ const task=syncQueue.then(()=>performSync(options));
+ syncQueue=task.catch(()=>{});
+ return task;
+}
+async function performSync({wifiOnly=true,manual=false,forceFull=false,onProgress}={}){
   const status = await networkState();
   if (!status.online) throw new Error("Sin conexión. Los cantos descargados siguen disponibles.");
   if (wifiOnly && !status.wifi && !manual) {
     return { skipped: true, reason: "Se espera conexión Wi-Fi." };
   }
+  const previous=await getCatalog();
+  let outcome;
+  try{
+   outcome=await incremental.synchronize({
+    rpc,fetchFull:keys=>fetchRaw(keys,onProgress),
+    previous:previous.cursor?{...previous.cursor,data:previous.data}:null,forceFull,
+    onProgress:event=>{if(event.phase==="delta")onProgress?.({index:1,total:1,table:"Buscando novedades · página "+event.page});}
+   });
+  }catch(error){
+   // An old backend may not have the journal yet. Never downgrade an
+   // established incremental snapshot, nor fall back on a network error.
+   if(error.code!=="CATALOG_RPC_MISSING"||previous.cursor)throw error;
+   return legacySync(onProgress);
+  }
+  const {mode,snapshot}=outcome;
+  if(mode==="unchanged")return {skipped:false,mode,syncedAt:previous.syncedAt,totalSongs:previous.data.songs.length};
+  const data={...snapshot.data,songs:require("./studio-catalog").attachArrangements(snapshot.data.songs,snapshot.data.song_studio_arrangements)};
+  onProgress?.({index:TABLES.length,total:TABLES.length,table:"Guardando SQLite"});
+  const syncedAt=await commitCatalog(data,{epoch:snapshot.epoch,revision:snapshot.revision});
+  return {skipped:false,mode,syncedAt,totalSongs:data.songs.length};
+}
+async function legacySync(onProgress){
   const data = {};
   for (let index = 0; index < TABLES.length; index++) {
     const table = TABLES[index];
