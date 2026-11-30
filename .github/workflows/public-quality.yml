@@ -88,7 +88,9 @@ jobs:
       - name: Test shared musical and liturgical cues
         run: node tests/studio-cues.cjs
       - name: Test static reader indications
-        run: node tests/studio-reader-cues.cjs
+        run: |
+          cp chord-notation.js mobile/src/chord-notation.js
+          node tests/studio-reader-cues.cjs
       - name: Test guided Studio editor and scoped rhythm controls
         run: node tests/studio-guided-editor.cjs
 
@@ -199,7 +201,10 @@ jobs:
         run: node tests/admin-song-draft.cjs
 
       - name: Test pure admin publication validation and RPC payload
-        run: node tests/admin-song-publication.cjs
+        run: |
+          node tests/admin-song-publication.cjs
+          node tests/studio-position-publication.cjs
+          node tests/chord-position-roundtrip.cjs
 
       - name: Verify legacy admin cleanup and active dependencies
         run: node tests/legacy-admin-cleanup-regression.cjs
@@ -253,7 +258,10 @@ jobs:
         run: node tests/song-reader-chords.cjs
 
       - name: Verify web and native chord interpretation parity
-        run: node tests/chord-engine-parity.cjs
+        run: |
+          node tests/chord-engine-parity.cjs
+          node tests/chord-edit-operations.cjs
+          node tests/chord-notation.cjs
 
       - name: Verify canonical chord parser ownership and exact markup
         run: node tests/canonical-chord-parser.cjs

@@ -14,3 +14,4 @@ src/score-zoom.js
 src/palette.js
 src/section-reader-core.js
 assets/fonts/Inter-OFL.txt
+src/chord-notation.js

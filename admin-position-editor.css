@@ -1,0 +1,12 @@
+/* Editor modal owns its layout; the normal Admin preview is unchanged. */
+.admin-position-dialog{width:min(680px,calc(100% - 24px));max-height:90dvh;box-sizing:border-box;border:1px solid var(--border);border-radius:16px;padding:18px;background:var(--card);color:var(--text);overflow:auto}
+.admin-position-dialog::backdrop{background:#0009}
+.admin-position-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.admin-position-head h2{margin:0}.admin-position-head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.admin-position-score{overflow:auto;max-height:60dvh;min-height:180px;padding:10px;background:var(--card-soft);border-radius:10px;font-size:16px;margin:12px 0}
+.admin-position-dialog .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.admin-position-dialog button:disabled{opacity:.45;cursor:default}
+
+.admin-collaborators{border:1px solid var(--border);border-radius:10px;padding:10px 12px}.admin-collaborators summary{cursor:pointer;font-weight:600}.admin-collaborators summary span{float:right;color:var(--muted)}.admin-collaborators[open] summary{margin-bottom:10px}.admin-collaborators [hidden]{display:none!important}.admin-collaborators .admin-check-list{margin-top:8px}
+
+.admin-musical-tabs,.admin-chord-entry,.admin-position-inline .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.admin-musical-tabs [aria-pressed="true"]{border-color:var(--gold,#69cba7);color:var(--gold,#69cba7)}.admin-position-inline[hidden],#songLyricsField[hidden]{display:none!important}.admin-position-inline{min-width:0}.admin-position-inline .admin-position-head h2{font-size:1rem}.admin-position-inline button:disabled{opacity:.45;cursor:default}.admin-chord-entry{align-items:center}.admin-chord-entry input{width:120px;flex:1;min-width:90px}.position-edit-scope .score-plain{padding-right:56px;cursor:text}
+
+.admin-position-expanded{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border:0;padding:clamp(12px,3vw,24px);box-sizing:border-box;background:var(--card);color:var(--text);overflow:auto}.admin-position-expanded::backdrop{background:#0009}.admin-position-expanded .admin-position-score{max-height:65dvh;min-height:180px}.admin-position-expanded .admin-position-inline{max-width:1200px;margin:auto}.admin-position-head-actions [hidden]{display:none!important}

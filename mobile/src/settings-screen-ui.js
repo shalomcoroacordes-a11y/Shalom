@@ -2,7 +2,7 @@ const React=require("react");
 const {View,Switch,ActivityIndicator}=require("react-native");
 const h=React.createElement;
 // Presentation only: application owns preferences, catalog, sync and navigation.
-function SettingsScreen({S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,progress,error,goTab,openWeb}){
+function SettingsScreen({S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,progress,error,goTab,openWeb,renderNotationControl}){
  function metric(name,n){return h(View,{style:S.metric,key:name},label(String(n),S.metricNumber),label(name,S.smallMuted))}
   return h(View,null,
    title("Configuración","Preferencias de SHALOM Android"),
@@ -16,6 +16,8 @@ function SettingsScreen({S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi
     h(Btn,{text:busy?"Actualizando…":"Actualizar cancionero",onPress:manualSync,disabled:busy}),
     busy?h(ActivityIndicator,{color:C.green,style:{marginTop:8}}):null,
     progress?label(progress,S.info):null,error?label(error,S.error):null),
+   title("Notación de acordes"),
+   renderNotationControl?.(),
    title("Tus datos personales"),
    h(Btn,{text:"Respaldo y restauración",secondary:true,onPress:()=>goTab("Respaldo")}),
    label("Conserva una copia fuera del teléfono para recuperar tu perfil, fotos y creaciones.",S.smallMuted),

@@ -4,6 +4,8 @@ on:
     paths:
       - 'sql/SHALOM_STUDIO_HISTORY.sql'
       - 'tests/sql/studio-history.sql'
+      - 'sql/SHALOM_STUDIO_POSITION_PUBLICATION.sql'
+      - 'tests/sql/studio-position-publication.sql'
       - '.github/workflows/studio-history.yml'
   workflow_dispatch:
 permissions:
@@ -34,4 +36,4 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: disposable-test-only
           PGDATABASE: shalom_history_test
-        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/studio-history.sql
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/studio-position-publication.sql

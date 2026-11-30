@@ -2,9 +2,10 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="../assets/fonts/inter.css">
 <link rel="stylesheet" href="../score-reader.css">
+<link rel="stylesheet" href="../admin-position-editor.css">
 <style>body{margin:16px;background:#12171c;color:#fff;font-family:Inter,sans-serif}#score{font-size:19px;width:320px}</style>
 </head><body><main id="score"></main><p id="result" data-status="pending">PENDING</p>
-<script src="../song-chords.js"></script><script src="../score-layout.js"></script><script src="../score-reader.js"></script><script src="../studio-core.js"></script><script src="../studio-score-view.js"></script>
+<script src="../song-chords.js"></script><script src="../score-layout.js"></script><script src="../score-reader.js"></script><script src="../studio-core.js"></script><script src="../studio-score-view.js"></script><script src="../score-position-gesture.js"></script><script src="../chord-notation.js"></script><script src="../admin-position-editor.js"></script>
 <script>
 (async()=>{
  const report=document.getElementById("result"),target=document.getElementById("score");
@@ -79,7 +80,91 @@
   target.style.width="50px";
   const tiny=ShalomScoreReader.fitSection(wrap,fitted,{width:50,height:20});
   assert(!tiny.fits&&tiny.fontSize===12&&wrap.textContent.includes("Unidos"),"Oversized sections remain complete and scrollable at readable minimum");
-  report.dataset.status="pass";report.textContent="PASS: real browser Inter anchors, collisions, zoom, escaped lyrics and stable Studio identities";
+
+  // Exercise the actual Web editor and the shared Android gesture controller
+  // against real Inter glyph geometry; synthetic touch events stay local.
+  const source="[Coro]\n(Bb)Ven a (Eb)mí";
+  let saved=source, writes=0;
+  await ShalomAdminChordEditor.open({source,onApply(next,previous){
+   assert(previous===saved,"Only the current draft may be changed");
+   saved=next;writes++;
+  }});
+  const dialog=document.querySelector(".admin-position-dialog");
+  assert(dialog?.open,"Visual editor opens with a real dialog");
+  const get=name=>dialog.querySelector("[data-"+name+"]");
+  const note=()=>Array.from(dialog.querySelectorAll(".score-chord")).find(n=>n.textContent==="Eb");
+  const lyric=()=>dialog.querySelector(".score-lyric");
+  const point=offset=>{const range=document.createRange();range.setStart(lyric().firstChild,offset);range.collapse(true);return range.getBoundingClientRect().left;};
+  function touch(target,type,x,y){
+   const t=new Touch({identifier:1,target,clientX:x,clientY:y});
+   target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,changedTouches:[t],touches:type==="touchend"?[]:[t]}));
+  }
+  function move(offset){
+   const chord=note(),r=chord.getBoundingClientRect(),x=point(offset),y=lyric().getBoundingClientRect().top+3;
+   touch(chord,"touchstart",r.left+2,r.top+2);
+   assert(dialog.querySelector(".position-target"),"Selection highlights the actual lyric");
+   touch(chord,"touchmove",x,y);
+   const ghost=dialog.querySelector(".position-ghost"),guide=dialog.querySelector(".position-target");
+   assert(ghost?.textContent==="Eb","Ghost chord matches selected symbol");
+   assert(Math.abs(parseFloat(guide.style.left)-x)<1,"Guide uses actual character geometry");
+   touch(chord,"touchend",x,y);
+  }
+  move(4);
+  assert(saved===source&&writes===0,"Moving only previews; no draft write");
+  assert(!get("confirm").disabled&&Number(note().dataset.position)===4,"Preview uses canonical proposed anchor");
+  get("cancel").click();
+  assert(saved===source&&writes===0&&Number(note().dataset.position)===6,"Cancellation restores original anchor");
+  move(4);get("confirm").click();
+  assert(saved==="[Coro]\n(Bb)Ven (Eb)a mí"&&writes===1,"Confirm updates exact original notation once");
+  get("undo").click();
+  assert(saved===source&&writes===2&&Number(note().dataset.position)===6,"Undo restores exact original notation");
+  // Closing with an unconfirmed move never commits it.
+  move(4);get("close").click();
+  await new Promise(resolve=>setTimeout(resolve,50));
+  assert(saved===source&&writes===2&&!dialog.isConnected,"Close discards pending move and removes controller");
+  // In-place editor: add a chord to plain lyrics and change/remove it.
+  const host=document.createElement("div");document.body.append(host);
+  let draft="Una frase",edits=0;
+  const session=await ShalomAdminChordEditor.mount(host,{source:draft,key:"C",onApply(next,previous){assert(previous===draft,"Current draft only");draft=next;edits++;}});
+  const control=name=>host.querySelector("[data-"+name+"]");
+  const plain=host.querySelector(".score-plain"),range=document.createRange();range.setStart(plain.firstChild,4);range.collapse(true);
+  const x=range.getBoundingClientRect().left,y=plain.getBoundingClientRect().top+2;
+  touch(plain,"touchstart",x,y);touch(plain,"touchend",x,y);
+  assert(!control("add").disabled,"Plain lyric can receive first chord");
+  control("symbol").value="Bb";control("add").click();
+  assert(draft==="Una frase"&&edits===0,"Add is pending");control("confirm").click();
+  assert(draft==="Una (Bb)frase"&&edits===1,"Add exact lyric anchor");
+  function selectFirst(){const n=host.querySelector(".score-chord"),r=n.getBoundingClientRect();touch(n,"touchstart",r.left+1,r.top+1);touch(n,"touchend",r.left+1,r.top+1);}
+  selectFirst();control("symbol").value="Em";control("replace").click();control("confirm").click();
+  assert(draft==="Una (Em)frase"&&edits===2,"Replace keeps exact anchor");
+  selectFirst();control("remove").click();control("confirm").click();
+  assert(draft==="Una frase"&&edits===3,"Remove preserves all lyric");
+  control("expand").click();
+  const expanded=document.querySelector(".admin-position-expanded");
+  assert(expanded?.open&&expanded.contains(host)&&draft==="Una frase"&&edits===3,"Expanded editor uses same draft and host");
+  control("undo").click();assert(draft==="Una (Em)frase"&&edits===4,"Undo survives expansion");
+  control("expand").click();await new Promise(resolve=>setTimeout(resolve,50));
+  assert(!expanded.isConnected&&host.isConnected&&draft==="Una (Em)frase","Reducing preserves edited draft");
+  // A pending edit survives expand and reduce without changing the draft.
+  selectFirst();control("symbol").value="Dm";control("replace").click();
+  assert(!control("confirm").disabled&&draft==="Una (Em)frase","Replacement pending");
+  control("expand").click();assert(!control("confirm").disabled&&draft==="Una (Em)frase","Expand does not commit pending edit");
+  control("expand").click();await new Promise(resolve=>setTimeout(resolve,50));
+  assert(!control("confirm").disabled&&draft==="Una (Em)frase"&&edits===4,"Reduce preserves pending edit");
+  control("confirm").click();assert(draft==="Una (Dm)frase"&&edits===5,"Confirm after reducing writes once");
+  const chooseNotation=mode=>{control("notation").value=mode;control("notation").dispatchEvent(new Event("change"));};
+  chooseNotation("es");assert(host.querySelector(".score-chord").textContent==="Rem"&&draft==="Una (Dm)frase","Spanish display preserves draft");
+  chooseNotation("roman");assert(host.querySelector(".score-chord").textContent==="ii"&&edits===5,"Roman display preserves draft");
+  selectFirst();control("symbol").value="V7";control("replace").click();control("confirm").click();assert(draft==="Una (G7)frase"&&edits===6,"Roman edit saves canonical chord at original anchor");
+  chooseNotation("en");assert(host.querySelector(".score-chord").textContent==="G7","English display restored");
+  session.destroy();host.remove();
+  // A delayed font response cannot mount an obsolete tab over a new session.
+  const stale=document.createElement("div");stale.textContent="Sesión actual";document.body.append(stale);
+  let staleRejected=false;
+  try{await ShalomAdminChordEditor.mount(stale,{source:"Otro canto",onApply(){throw Error("Unexpected write");},isCurrent:()=>false});}catch(e){staleRejected=true;}
+  assert(staleRejected&&stale.textContent==="Sesión actual","Stale mount preserves existing host");
+  stale.remove();
+  report.dataset.status="pass";report.textContent="PASS: real browser Inter anchors, Studio identities and draft-only position editor";
  }catch(e){report.dataset.status="fail";report.textContent="FAIL: "+e.message;}
 })();
 </script></body></html>

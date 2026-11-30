@@ -2,6 +2,9 @@
 const {BASE,KEY}=require("./config");
 const {mainPayload,relations,ID_FIELDS}=require("./model");
 const {readCatalogPages}=require("./catalog-pagination");
+const {sourceRows}=require("./chords");
+const positionPublication=require("./studio-position-publication");
+const {rebindPositions}=require("./studio-codec");
 function createApi(fetcher,auth){
  async function raw(path,method="GET",body,preference,owner){
   const s=await auth.requireFresh();
@@ -41,12 +44,23 @@ function createApi(fetcher,auth){
   }
   if(table==="songs"){
    const r=relations(record);
-   return raw("/rest/v1/rpc/admin_publish_song","POST",{
+   const body={
     p_song:{...mainPayload(table,record)},
     p_artists:r.song_artists,p_categories:r.song_categories,p_albums:r.album_songs,
     p_links:r.song_links,p_capos:r.song_capo_versions,
     p_expected:expected||null
-   },undefined,owner);
+   };
+   if(!expected)return raw("/rest/v1/rpc/admin_publish_song","POST",body,undefined,owner);
+   const previous=await find("songs",id,owner);
+   if(!previous||previous.updated_at!==expected)throw positionPublication.conflict();
+   const rows=await raw("/rest/v1/song_studio_arrangements?select=song_id,song_revision,updated_at,arrangement&song_id=eq."+quote(id)+"&limit=1","GET",undefined,undefined,owner);
+   if(!Array.isArray(rows)||rows.length>1)throw Error("No se pudo comprobar el acompañamiento. Conservamos tu borrador.");
+   const payload=positionPublication.prepare(body,previous,rows[0],sourceRows,rebindPositions);
+   try{
+    const confirmed=await raw("/rest/v1/rpc/admin_publish_song_with_studio_positions","POST",payload,undefined,owner);
+    if(confirmed?.id!==id||!confirmed.updated_at||confirmed.updated_at===expected)throw Error("El servidor no confirmó la nueva revisión.");
+    return confirmed;
+   }catch(error){throw positionPublication.explain(error);}
   }
   const previous=await find(table,id,owner);
   const payload=mainPayload(table,record);

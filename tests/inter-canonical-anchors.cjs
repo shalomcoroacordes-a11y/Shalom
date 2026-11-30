@@ -9,3 +9,27 @@ assert.deepEqual(web.parseRows(source,c=>native.transposeOne(c,2),true).filter(r
 assert.ok(web.render(source,{includeAnchors:true}).includes("data-chord-anchors"));
 assert.ok(!web.render(source).includes("data-chord-anchors"));
 console.log("Canonical parser: opt-in anchors preserve legacy rows and actual source positions.");
+
+const original="[Verso]\r\nA    Em       A7\r\nUna frase\r\n\r\n[Coro]\r\n(G)Otra letra";
+const moved=web.moveChord(original,1,1,4);
+assert.equal(moved,"[Verso]\r\n              A7\r\n(A)Una (Em)frase\r\n\r\n[Coro]\r\n(G)Otra letra");
+assert.deepEqual(web.parseRows(moved,c=>c,true)[1].anchors,[{position:0,chord:"A"},{position:4,chord:"Em"},{position:14,chord:"A7"}]);
+assert.equal(native.moveChord(original,1,1,4),moved);
+assert.equal(web.moveChord(original,1,1,5),original);
+const inline="(Db)Una (G/B)frase";
+assert.equal(web.moveChord(inline,0,0,4),"Una (Db)(G/B)frase");
+assert.equal(web.moveChord("A  G\nUna frase",0,1,9),"(A)Una frase(G)");
+assert.throws(()=>web.moveChord(original,1,1,999),/outside lyric/);
+assert.throws(()=>web.moveChord("A\tG\nUna frase",0,0,1),/tabbed notation/);
+assert.throws(()=>web.moveChord("(A)🎵",0,0,1),/splits a character/);
+console.log("Chord editing preserves source, original chord names, unrelated anchors and post-lyric positions.");
+
+const freeSource="[Verso]\nA   G\nUna frase\n\n[Intermedio]\nC   D   Em";
+const freeMoved=web.moveChord(freeSource,1,1,15);
+assert.equal(freeMoved,"[Verso]\n               G\n(A)Una frase\n\n[Intermedio]\nC   D   Em");
+assert.deepEqual(web.parseRows(freeMoved,c=>c,true)[1].anchors,[{position:0,chord:"A"},{position:15,chord:"G"}]);
+assert.deepEqual(native.parseSong(freeMoved,2,true)[1].anchors,[{position:0,chord:"B"},{position:15,chord:"A"}]);
+assert.equal(native.moveChord(freeMoved,1,1,9),"[Verso]\n(A)Una frase(G)\n\n[Intermedio]\nC   D   Em");
+assert.deepEqual(web.parseRows(freeMoved,c=>c,true).at(-1),web.parseRows(freeSource,c=>c,true).at(-1));
+assert.throws(()=>web.moveChord("A             Em   G\nUna frase",0,2,15),/overlapping/);
+console.log("Free positions after lyrics and independent instrumental rows preserved.");

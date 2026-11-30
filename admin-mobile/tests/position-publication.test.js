@@ -1,0 +1,35 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {createApi}=require("../src/api"),{parseSong}=require("../src/chords"),core=require("../src/studio-core"),codec=require("../src/studio-codec");
+const rev="2026-11-20T12:00:00Z",updated="2026-11-20T12:01:00Z",source="A    G\nUna frase",next="(A)Una (G)frase",owner="admin";
+const original={id:"s",updated_at:rev,lyrics:source,tone:"A",capo_position:0,capo_key:null};
+const anchors=core.anchorsFromRows(parseSong(source)),arrangement=codec.encode(anchors,core.draft(anchors));
+let rows=[{song_id:"s",song_revision:rev,updated_at:updated,arrangement}],missing=false,requests=[];
+const response=(value,status=200)=>({ok:status<400,status,text:async()=>JSON.stringify(value)});
+const api=createApi(async(url,options)=>{
+ requests.push({url,method:options.method,body:options.body&&JSON.parse(options.body)});
+ if(url.includes("/songs?"))return response([original]);
+ if(url.includes("/song_studio_arrangements?"))return response(rows);
+ if(url.endsWith("admin_publish_song_with_studio_positions"))return missing?response({code:"PGRST202"},404):response({id:"s",updated_at:"2026-11-21T12:00:00Z"});
+ throw Error("Unexpected unprotected write "+url);
+},{requireFresh:async()=>({user_id:owner,access_token:"jwt"})});
+(async()=>{
+ const record={...original,lyrics:next};
+ await api.publish("songs",record,rev,owner);
+ const call=requests.at(-1);
+ assert.ok(call.url.endsWith("_with_studio_positions"));
+ assert.equal(call.body.p_studio_expected,updated);
+ assert.deepEqual(call.body.p_studio_original,arrangement);
+ assert.notEqual(call.body.p_studio_next.s,arrangement.s);
+ assert.deepEqual(call.body.p_studio_next.c,arrangement.c);
+ await assert.rejects(()=>api.publish("songs",{...record,lyrics:"(G)Una (A)frase"},rev,owner),/secuencia musical/);
+ await assert.rejects(()=>api.publish("songs",{...record,tone:"C"},rev,owner),/tonalidad/);
+ rows=[{...rows[0],song_revision:"stale"}];
+ await assert.rejects(()=>api.publish("songs",record,rev,owner),/requiere revisión/);
+ rows=[];await api.publish("songs",record,rev,owner);
+ assert.equal(requests.at(-1).body.p_studio_expected,null);
+ assert.equal(requests.at(-1).body.p_studio_next,null);
+ missing=true;await assert.rejects(()=>api.publish("songs",record,rev,owner),/Conservamos tu borrador/);
+ assert.ok(requests.filter(x=>x.method==="POST").every(x=>x.url.endsWith("_with_studio_positions")));
+ console.log("Existing song publication: protected RPC, no unsafe fallback, stale and incompatible arrangements rejected.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

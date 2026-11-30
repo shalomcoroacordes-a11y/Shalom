@@ -8,8 +8,12 @@ async function run(){
  const font=await fs.readFile(path.join(root,assets[0].target));verify(font,assets[0]);
  const read=name=>fs.readFile(path.join(root,name),"utf8");
  const [css,layout,reader,license]=await Promise.all([read("score-reader.css"),read("score-layout.js"),read("score-reader.js"),read(assets[1].target)]);
+ const gesture=await read("score-position-gesture.js");
+ const notationSource="// Generated from canonical chord-notation.js. Do not edit.\n"+await read("chord-notation.js");
+ await fs.writeFile(path.join(root,"admin-mobile","src","score-position-gesture-source.js"),"// Generated from canonical editor gesture source. Do not edit.\nmodule.exports="+JSON.stringify(gesture)+";\n");
  const bundle="// Generated from canonical Inter reader assets. Do not edit.\nmodule.exports="+JSON.stringify({font:font.toString("base64"),css,layout,reader,license})+";\n";
  for(const dir of ["mobile","admin-mobile"]){
+  await fs.writeFile(path.join(root,dir,"src","chord-notation.js"),notationSource);
   await fs.writeFile(path.join(root,dir,"src","score-reader-assets.js"),bundle);
   await fs.mkdir(path.join(root,dir,"assets","fonts"),{recursive:true});
   await fs.writeFile(path.join(root,dir,"assets","fonts","Inter-OFL.txt"),license);

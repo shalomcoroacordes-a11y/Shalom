@@ -51,3 +51,11 @@ assert.deepEqual(JSON.parse(fromServer("medleys",{parts:[{song_id:"s"}]},{}).par
 assert.deepEqual(fromServer("artists",{id:"a"},{artist_featured_songs:[{artist_id:"a",song_id:"two",sort_order:2},{artist_id:"a",song_id:"one",sort_order:1}]}).featured_song_ids,["one","two"]);
 assert.throws(()=>draftRecord("songs",initial("songs"),{id:"s",expected:null}),/Falta el campo/);
 console.log("Admin: hidratación de formularios, relaciones, borradores y revisiones verificados.");
+
+// Song notation is positional data, including leading spaces and trailing newlines.
+const aligned="     Em   A7\nUna letra de prueba\n\n";
+const positionalForm={...initial("songs"),title:"Posiciones",lyrics:aligned};
+assert.equal(baseRecord("songs",positionalForm).lyrics,aligned);
+assert.equal(draftRecord("songs",positionalForm,{id:"positions",expected:null},true).body.lyrics,aligned);
+assert.throws(()=>baseRecord("songs",{...positionalForm,lyrics:"  \n  "}),/Falta el campo/);
+assert.deepEqual(require("../src/chords").parseSong(aligned,0,true)[0].anchors.map(a=>a.position),[5,10]);

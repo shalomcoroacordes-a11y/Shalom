@@ -33,8 +33,8 @@ function baseRecord(table,form,id) {
   else if(kind==="boolean")value=!!value;
   else if(kind==="json"){if(typeof value==="string"){try{value=JSON.parse(value|| (key==="content"?"{}":"[]"));}catch(_){throw Error("JSON inválido en "+key);}}value=value==null?(key==="content"?{}:[]):value;}
   else if(["categories","artists","links","capos","featured"].includes(kind))value=Array.isArray(value)?value:[];
-  else value=String(value??"").trim();
-  if(required && (!value|| (Array.isArray(value)&&!value.length)))throw Error("Falta el campo: "+key);
+  else value=table==="songs"&&key==="lyrics"?String(value??""):String(value??"").trim();
+  if(required && (!value||(typeof value==="string"&&!value.trim())|| (Array.isArray(value)&&!value.length)))throw Error("Falta el campo: "+key);
   if(kind==="url"&&value&&!/^https:\/\//i.test(value))throw Error("El enlace debe comenzar con https://");
   out[key]=value;
  }

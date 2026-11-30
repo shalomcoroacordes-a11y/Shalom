@@ -31,7 +31,7 @@ function input(value,setValue,placeholder,multiline=false){
   textAlignVertical:multiline?"top":"center",autoCorrect:false});
 }
 const {updateCollection,updateComposition,reorderParts}=require("./personal-store");
-function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,collectionScoreRows,onSelectSong,onSongOptions,onStudioPart,onStudioCollection,filterKind=null,onClearFilter=()=>{},registerBack,initialNav,onNavChange,showReaderCues=true,setShowReaderCues,onReadingChange,immersiveActive=false,onToggleFullscreen}){
+function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,collectionScoreRows,onSelectSong,onSongOptions,onStudioPart,onStudioCollection,filterKind=null,onClearFilter=()=>{},registerBack,initialNav,onNavChange,showReaderCues=true,setShowReaderCues,renderNotationControl,onReadingChange,immersiveActive=false,onToggleFullscreen}){
  const [folderId,setFolderId]=useState(initialNav?.folderId||null);
  const [entryId,setEntryId]=useState(initialNav?.entryId||null);
  const [view,setView]=useState(initialNav?.view||"home");
@@ -561,6 +561,7 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,co
     action("T+",()=>setReaderShift(v=>Math.min(11,v+1)),true,readerShift>=11),
     action("A−",()=>nav.enabled?nav.manualFont(nav.fitFont-1):setReaderFont(v=>Math.max(13,v-1)),true,!nav.enabled&&readerFont<=13),
     action("A+",()=>nav.enabled?nav.manualFont(nav.fitFont+1):setReaderFont(v=>Math.min(22,v+1)),true,!nav.enabled&&readerFont>=22)),
+   renderNotationControl?.(),
    h(CollectionSectionControls,{nav}),
    setShowReaderCues?action(showReaderCues?"Ocultar indicaciones":"Mostrar indicaciones",()=>setShowReaderCues(v=>!v),true):null,
    !immersiveActive&&entry.kind!=="misa"&&plan.ready.length&&onStudioCollection?action("♫ "+(entry.kind==="popurri"?"Practicar fragmentos":"Ensayar con guitarra")+" · "+plan.ready.length+"/"+plan.total,()=>onStudioCollection(plan),true):null,

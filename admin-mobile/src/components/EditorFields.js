@@ -91,7 +91,7 @@ function Field({spec,form,onChange,lists,createId,onOpenCues}){
    hint:multiple?"Busca y selecciona sin mostrar toda la lista":"Toca para buscar o cambiar",
    placeholder:"Buscar "+label.toLowerCase()+"..."});
  }
- if(key==="lyrics")return h(LyricsEditor,{value:value||"",onChange:set,onOpenCues});
+ if(key==="lyrics")return h(LyricsEditor,{value:value||"",onChange:set,onOpenCues,musicalKey:form.tone||""});
  if(kind==="links"||kind==="capos")return h(NestedEditor,{kind,value:value||[],onChange:set});
  if(kind==="json"&&["parts","items"].includes(key))return h(CompositeEditor,{kind:key,value:value||"[]",onChange:set,songs:(lists.songs||[]).map(song=>({...song,_capos:(lists.song_capo_versions||[]).filter(c=>c.song_id===song.id)})),mode:form.kind||"misa",createId});
  return input(label,value,set,{multi:kind==="multiline"||kind==="json",email:kind==="url"});
