@@ -4,8 +4,8 @@ const path=require("node:path");
 const ROOT=path.resolve(__dirname,"..");
 const PROJECT="ehpvsasyzlrlypjjpzuk";
 const PACKAGE="com.shalomcoroacordes.cancionero";
-const BASELINE_VERSION="0.4.28";
-const BASELINE_CODE=51;
+const BASELINE_VERSION="0.4.29";
+const BASELINE_CODE=52;
 function isNewerVersion(version){
  const parse=s=>s.split(".").map(Number);
  const next=parse(version),base=parse(BASELINE_VERSION);

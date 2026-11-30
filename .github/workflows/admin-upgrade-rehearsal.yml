@@ -9,9 +9,9 @@ permissions:
   contents: read
   actions: read
 env:
-  BASELINE_VERSION: "0.1.9"
-  BASELINE_CODE: "10"
-  CANDIDATE_CODE: "11"
+  BASELINE_VERSION: "0.1.10"
+  BASELINE_CODE: "11"
+  CANDIDATE_CODE: "12"
 concurrency:
   group: shalom-admin-upgrade-rehearsal-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -56,8 +56,12 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install APK inspection tools
-        run: sdkmanager --install "build-tools;35.0.0"
+      - name: Install APK inspection tools and pinned Android NDK
+        run: |
+          set -euo pipefail
+          sdkmanager --install "build-tools;35.0.0"
+          for attempt in 1 2 3; do
+            if sdkmanager --install "ndk;27.1.12297006" && grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*
       - name: Install and test candidate code
         run: |
           npm ci --no-audit --no-fund
@@ -72,7 +76,7 @@ jobs:
           mkdir -p assets
           cp ../mobile/assets/icon.png assets/icon.png
           cp ../mobile/assets/adaptive-foreground.png assets/adaptive-foreground.png
-      - name: Verify candidate v0.1.10 and versionCode 11
+      - name: Verify candidate v0.1.11 and versionCode 12
         run: node ../scripts/verify-native-lock.cjs .
       - name: Generate official-package Android project
         run: npx expo prebuild --platform android --non-interactive --no-install
@@ -83,21 +87,21 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleRelease
-      - name: Download actual official v0.1.9 APK
+      - name: Download actual official v0.1.10 APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/shalom-upgrade"
-          gh release download admin-v0.1.9 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'SHALOM-Admin-v0.1.9.apk' --dir "$RUNNER_TEMP/shalom-upgrade"
-          test -s "$RUNNER_TEMP/shalom-upgrade/SHALOM-Admin-v0.1.9.apk"
+          gh release download admin-v0.1.10 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'SHALOM-Admin-v0.1.10.apk' --dir "$RUNNER_TEMP/shalom-upgrade"
+          test -s "$RUNNER_TEMP/shalom-upgrade/SHALOM-Admin-v0.1.10.apk"
       - name: REQUIRE matching real certificate, package and versionCode
         run: bash scripts/verify-upgrade-candidate.sh
       - name: Preserve VERIFIED rehearsal candidate as temporary artifact only
         uses: actions/upload-artifact@v4
         with:
-          name: SHALOM-ADMIN-UPGRADE-TEST-0.1.10-${{ github.sha }}
+          name: SHALOM-ADMIN-UPGRADE-TEST-0.1.11-${{ github.sha }}
           path: admin-mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
@@ -109,7 +113,7 @@ jobs:
           fi
           sudo chmod a+rw /dev/kvm
           ls -l /dev/kvm
-      - name: Rehearse 0.1.9 to 0.1.10 on emulator with adb install -r
+      - name: Rehearse 0.1.10 to 0.1.11 on emulator with adb install -r
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -122,7 +126,82 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SHALOM-ADMIN-0.1.10-UI-${{ github.sha }}
+          name: SHALOM-ADMIN-0.1.11-UI-${{ github.sha }}
+          path: ${{ runner.temp }}/shalom-upgrade/screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14
+ "$ANDROID_HOME/ndk/27.1.12297006/source.properties"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          echo "::error::Could not install or verify the pinned NDK"
+          exit 1
+      - name: Install and test candidate code
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo install --check
+          npm run test:syntax
+          npm test
+      - name: Generate original SHALOM icons and verify baseline
+        run: |
+          python3 -m venv /tmp/shalom-upgrade-icons
+          /tmp/shalom-upgrade-icons/bin/pip install --disable-pip-version-check --quiet cairosvg
+          /tmp/shalom-upgrade-icons/bin/python ../mobile/scripts/generate_icons.py
+          mkdir -p assets
+          cp ../mobile/assets/icon.png assets/icon.png
+          cp ../mobile/assets/adaptive-foreground.png assets/adaptive-foreground.png
+      - name: Verify candidate v0.1.11 and versionCode 12
+        run: node ../scripts/verify-native-lock.cjs .
+      - name: Generate official-package Android project
+        run: npx expo prebuild --platform android --non-interactive --no-install
+      - name: Build release candidate without publishing
+        working-directory: admin-mobile/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease
+      - name: Download actual official v0.1.10 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shalom-upgrade"
+          gh release download admin-v0.1.10 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'SHALOM-Admin-v0.1.10.apk' --dir "$RUNNER_TEMP/shalom-upgrade"
+          test -s "$RUNNER_TEMP/shalom-upgrade/SHALOM-Admin-v0.1.10.apk"
+      - name: REQUIRE matching real certificate, package and versionCode
+        run: bash scripts/verify-upgrade-candidate.sh
+      - name: Preserve VERIFIED rehearsal candidate as temporary artifact only
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHALOM-ADMIN-UPGRADE-TEST-0.1.11-${{ github.sha }}
+          path: admin-mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Enable hardware acceleration for Android emulator
+        run: |
+          if [ ! -c /dev/kvm ]; then
+            echo "::error::GitHub runner does not expose /dev/kvm. Cannot claim emulator coverage." >&2
+            exit 1
+          fi
+          sudo chmod a+rw /dev/kvm
+          ls -l /dev/kvm
+      - name: Rehearse 0.1.10 to 0.1.11 on emulator with adb install -r
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          disable-linux-hw-accel: false
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          script: bash admin-mobile/scripts/verify-upgrade-on-emulator.sh
+      - name: Preserve emulator UI screenshots for visual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHALOM-ADMIN-0.1.11-UI-${{ github.sha }}
           path: ${{ runner.temp }}/shalom-upgrade/screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
