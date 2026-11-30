@@ -4,6 +4,9 @@ on:
     paths:
       - 'docs/catalog-sync/**'
       - 'tests/sql/catalog-journal.sql'
+      - 'tests/sql/admin-catalog-manifest.sql'
+      - 'admin-mobile/src/admin-catalog-plan.js'
+      - 'admin-mobile/tests/admin-catalog-plan.test.js'
       - 'tests/catalog-delta-core.cjs'
       - 'tests/catalog-incremental-sync.cjs'
       - 'mobile/src/catalog-incremental-sync.js'
@@ -35,6 +38,7 @@ jobs:
         run: |
           node tests/catalog-delta-core.cjs
           node tests/catalog-incremental-sync.cjs
+          node admin-mobile/tests/admin-catalog-plan.test.js
       - name: Test catalog journal with synthetic PostgreSQL fixtures
         env:
           PGHOST: 127.0.0.1
@@ -42,4 +46,6 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: disposable-test-only
           PGDATABASE: shalom_catalog_test
-        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/catalog-journal.sql
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/catalog-journal.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/admin-catalog-manifest.sql
