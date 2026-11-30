@@ -38,8 +38,8 @@ assert.match(styles,/songToneStepperCompact:/,"Compact reader tone controls are 
 assert.match(readers,/label\("CAPO",S.songControlCaption\)/);
 assert.doesNotMatch(app,/style:S\.songActionBar/,"No duplicate toolbar obscures lyrics");
 assert.doesNotMatch(app,/showSongToneMenu/);
-assert.match(readers,/setReaderFont\(v=>clampReaderFont\(v-1\)\)/);
-assert.match(readers,/setReaderFont\(v=>clampReaderFont\(v\+1\)\)/);
+assert.match(readers,/manualContinuousFont\(continuousFont-1\)/);
+assert.match(readers,/manualContinuousFont\(continuousFont\+1\)/);
 
 // Size controls share the broader 10–46pt range with the two-finger reader.\n// Sizing checks: denser than the old 104dp cards without losing tap targets.
 assert.match(styles,/repCard:\{minHeight:78/);
