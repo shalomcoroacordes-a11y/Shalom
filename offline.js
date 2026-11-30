@@ -14,7 +14,7 @@
   const WIFI_PREF_KEY = "shalom-offline-auto-wifi-v1";
   const AUTO_INTERVAL_MS = 20 * 60 * 1000;
   const $ = (selector) => document.querySelector(selector);
-  const state = { snapshot: null, songs: [], activeId: "", shift: 0, capoChoice: "original", busy: false, limit: 80, lastAuto: 0, autoFailures: 0 };
+  const state = { snapshot: null, songs: [], activeId: "", shift: 0, capoChoice: "original", busy: false, limit: 80, lastAuto: 0, autoFailures: 0, summary:null };
 
   const normalize = (value) => String(value || "").toLocaleLowerCase("es")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -96,15 +96,16 @@
     const snapshot = state.snapshot;
     const rows = snapshot?.data || {};
     $("#countSongs").textContent = (rows.songs || []).length.toLocaleString("es-MX");
-    $("#countArtists").textContent = (rows.artists || []).length.toLocaleString("es-MX");
-    $("#countCategories").textContent = (rows.categories || []).length.toLocaleString("es-MX");
+    $("#countNew").textContent=state.summary?.added??"—";
+    $("#countUpdated").textContent=state.summary?.updated??"—";
+    $("#syncMode").textContent=snapshot?.cursor?"Descarga incremental — Únicamente descarga las novedades.":"La primera sincronización requiere una copia completa.";
     const date = snapshot?.savedAt ? new Date(snapshot.savedAt) : null;
     $("#syncInfo").textContent = date && !Number.isNaN(date.valueOf())
       ? "Última actualización: " + date.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })
       : "Todavía no hay una copia local.";
-    $("#syncBadge").textContent = snapshot ? "Disponible offline" : "Sin descargar";
+    $("#syncBadge").textContent = state.summary?"Estás al día":snapshot ? "Disponible offline" : "Sin descargar";
     $("#syncBadge").classList.toggle("done", Boolean(snapshot));
-    $("#syncButton").textContent = snapshot ? "Actualizar cancionero" : "Descargar cancionero completo";
+    $("#syncButton").textContent = "Buscar actualizaciones";
   }
 
   async function fetchAll(table, idField = "id", optional = false) {
@@ -181,6 +182,7 @@
     }
     state.busy = true;
     $("#syncButton").disabled = true;
+    $("#fullSyncButton").disabled = true;
     $("#syncProgress").hidden = false;
     $("#syncProgress").value = 0;
     setMessage("Buscando novedades…");
@@ -205,6 +207,7 @@
       if(result.mode==="unchanged"){
         state.autoFailures=0;
         state.snapshot=previous;
+        state.summary=transport.songSummary(previous.data.songs,previous.data.songs);
         prepareData();savedSummary();renderFilters();renderList();
         if(state.activeId){if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false);else backToList();}
         setMessage("Estás al día. No hay novedades.");
@@ -222,6 +225,7 @@
       await saveComplete(snapshot,expected);
       state.autoFailures = 0;
       state.snapshot = snapshot;
+      state.summary=result.mode==="legacy"?null:transport.songSummary(previous?.data.songs,data.songs);
       prepareData();
       savedSummary();
       renderFilters();
@@ -232,12 +236,14 @@
         try { await navigator.storage.persist(); } catch (_) { /* No todos los navegadores permiten persistencia. */ }
       }
     } catch (error) {
+      state.summary=null;
       if (!manual) state.autoFailures = Math.min(state.autoFailures + 1, 5);
       setMessage("No se completó la actualización: " + (error?.message || "error desconocido") +
         ". La copia anterior se conserva.", true);
     } finally {
       state.busy = false;
       $("#syncButton").disabled = false;
+      $("#fullSyncButton").disabled = false;
       $("#syncProgress").hidden = true;
       savedSummary();
     }
@@ -550,6 +556,7 @@
       tryAuto(true);
     });
     $("#syncButton").addEventListener("click", () => downloadCatalog({manual:true}));
+    $("#fullSyncButton").addEventListener("click",()=>{if(!state.busy&&window.confirm("¿Descargar todo el catálogo? La copia anterior se conserva hasta que termine."))downloadCatalog({manual:true,forceFull:true});});
     $("#backButton").addEventListener("click", backToList);
     $("#transposeDown").addEventListener("click", () => { state.shift = Math.max(-11, state.shift - 1); const song = state.songs.find((item) => item.id === state.activeId); if (song) renderLyrics(song); });
     $("#transposeUp").addEventListener("click", () => { state.shift = Math.min(11, state.shift + 1); const song = state.songs.find((item) => item.id === state.activeId); if (song) renderLyrics(song); });

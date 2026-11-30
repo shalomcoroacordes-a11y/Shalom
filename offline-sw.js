@@ -1,6 +1,6 @@
 /* El trabajador solamente guarda archivos públicos de SHALOM Offline.
    No intercepta el administrador ni almacena respuestas privadas de Supabase. */
-const VERSION = "shalom-offline-shell-v40-catalog-incremental";
+const VERSION = "shalom-offline-shell-v41-catalog-sync-ui";
 const ASSETS = [
   "./offline.html",
   "./offline.css",

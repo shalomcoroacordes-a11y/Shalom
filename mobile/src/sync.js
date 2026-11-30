@@ -126,11 +126,11 @@ async function performSync({wifiOnly=true,manual=false,forceFull=false,onProgres
    return legacySync(onProgress);
   }
   const {mode,snapshot}=outcome;
-  if(mode==="unchanged")return {skipped:false,mode,syncedAt:previous.syncedAt,totalSongs:previous.data.songs.length};
+  if(mode==="unchanged")return {skipped:false,mode,syncedAt:previous.syncedAt,totalSongs:previous.data.songs.length,summary:incremental.songSummary(previous.data.songs,previous.data.songs)};
   const data={...snapshot.data,songs:require("./studio-catalog").attachArrangements(snapshot.data.songs,snapshot.data.song_studio_arrangements)};
   onProgress?.({index:TABLES.length,total:TABLES.length,table:"Guardando SQLite"});
   const syncedAt=await commitCatalog(data,{epoch:snapshot.epoch,revision:snapshot.revision});
-  return {skipped:false,mode,syncedAt,totalSongs:data.songs.length};
+  return {skipped:false,mode,syncedAt,totalSongs:data.songs.length,summary:incremental.songSummary(previous.data.songs,data.songs)};
 }
 async function legacySync(onProgress){
   const data = {};

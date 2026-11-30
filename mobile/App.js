@@ -108,6 +108,7 @@ function AppScreen() {
  const [network,setNetwork]=useState({online:false,wifi:false});
  const [busy,setBusy]=useState(false);
  const [progress,setProgress]=useState("");
+ const [syncSummary,setSyncSummary]=useState(null);
  const [error,setError]=useState("");
  const [tab,setTab]=useState("Inicio");
  const [navWidth,setNavWidth]=useState(0);
@@ -260,10 +261,10 @@ function AppScreen() {
  }
  const syncControllerRef=useRef(null);
  if(!syncControllerRef.current)syncControllerRef.current=createSyncController({
-  syncAll,getCatalog,networkState,writePreference:setMetadata,setNetwork,setWifiOnly,setBusy,setError,setProgress,setCopy,
+  syncAll,getCatalog,networkState,writePreference:setMetadata,setNetwork,setWifiOnly,setBusy,setError,setProgress,setCopy,setSyncSummary,
   alert:(...args)=>Alert.alert(...args)
  });
- const {initialize,updateNetwork,tryAuto,manualSync,changeWifi}=syncControllerRef.current;
+ const {initialize,updateNetwork,tryAuto,manualSync,fullSync,changeWifi}=syncControllerRef.current;
  useEffect(()=>{
   let enabled=true;
   (async()=>{
@@ -316,7 +317,7 @@ function AppScreen() {
    songs.length>limit?h(Btn,{text:"Mostrar más cantos",secondary:true,onPress:()=>setCountLimit(v=>v+80)}):null);
  }
  function renderSettings(){
-  return h(SettingsScreen,{S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,progress,error,goTab,openWeb,renderNotationControl});
+  return h(SettingsScreen,{S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,fullSync,syncSummary,progress,error,goTab,openWeb,renderNotationControl});
  }
  function renderHome(){return h(HomeScreen,{S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error});}
  function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId});}

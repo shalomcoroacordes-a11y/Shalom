@@ -1,6 +1,8 @@
 "use strict";
 const assert=require("node:assert/strict");
 async function regression(api,assert){
+ const summary=api.songSummary([{id:"a",x:1,y:2},{id:"b",x:1},{id:"d"}],[{id:"a",y:2,x:1},{id:"b",x:2},{id:"c"}]);
+ assert(summary.added===1&&summary.updated===1&&summary.removed===1&&summary.available===3,"actual song counts, independent of property order");
  const epoch="11111111-1111-1111-1111-111111111111",other="22222222-2222-2222-2222-222222222222";
  const data=Object.fromEntries(Object.keys(api.keys).map(k=>[k,[]]));
  data.songs=[{id:"s",lyrics:"Mí(A)rame"}];

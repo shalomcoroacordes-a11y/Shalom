@@ -43,7 +43,23 @@ function createCatalogSync(core){
   }
   throw Error("El catálogo cambió durante la descarga. La copia anterior se conserva.");
  }
- return Object.freeze({keys,validateSnapshot,synchronize});
+ // Compare saved song records, including their projected Studio arrangement.
+ function canonical(value){
+  if(Array.isArray(value))return value.map(canonical);
+  if(value&&typeof value==="object")return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
+  return value;
+ }
+ function songSummary(before,after){
+  const old=new Map((before||[]).map(song=>[song.id,song]));
+  let added=0,updated=0;
+  for(const song of after||[]){
+   if(!old.has(song.id))added++;
+   else if(JSON.stringify(canonical(old.get(song.id)))!==JSON.stringify(canonical(song)))updated++;
+   old.delete(song.id);
+  }
+  return {added,updated,removed:old.size,available:(after||[]).length};
+ }
+ return Object.freeze({keys,validateSnapshot,synchronize,songSummary});
 }
 if(typeof module==="object"&&module.exports)module.exports=createCatalogSync(require("./catalog-delta-core"));
 else root.ShalomCatalogSync=createCatalogSync(root.ShalomCatalogDelta);
