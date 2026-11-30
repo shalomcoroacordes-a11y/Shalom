@@ -15,7 +15,7 @@ const plan={entries:[{ready:true,payload:{id:"practice"}}],ready:[{}],total:1};
 vm.runInNewContext(fs.readFileSync("src/music-readers-ui.js","utf8"),{module:moduleForTest,require(name){
  if(name==="react")return{createElement:h,useState};
  if(name==="react-native")return {View:"View",Text:"Text",Pressable:"Pressable",Image:"Image",Alert:{alert:(...args)=>calls.push(["alert",...args])}};
- if(name==="./chords")return{parseSong:(lyrics,shift)=>{calls.push(["parse",lyrics,shift]);return chords.parseSong(lyrics,shift)},transposeOne:(tone,shift)=>tone+"+"+shift};
+ if(name==="./chords")return{parseSong:(lyrics,shift,includeAnchors)=>{calls.push(["parse",lyrics,shift]);return chords.parseSong(lyrics,shift,includeAnchors)},transposeOne:(tone,shift)=>tone+"+"+shift};
  if(name==="./reader-notation")return require("../src/reader-notation");
  if(name==="./catalog")return{names:()=>"Coro",safeWebUrl:url=>url};
  if(name==="./favorites")return{hasFavorite:()=>true};

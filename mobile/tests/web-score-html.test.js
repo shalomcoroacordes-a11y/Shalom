@@ -124,3 +124,10 @@ assert.notEqual(oldScore.key,currentScore.key);
 oldScore.onMessage({nativeEvent:{data:JSON.stringify({type:"score-fit",fontSize:11})}});assert.equal(fitted.length,0);
 currentScore.onMessage({nativeEvent:{data:JSON.stringify({type:"score-fit",fontSize:13})}});assert.deepEqual(fitted,[13]);
 assert.equal(renderScore(parseSong(source,2,true)).key,currentScore.key);
+
+// Errors from a replaced document must not replace the active score.
+oldScore.onError();assert.equal(renderScore(parseSong(source,2,true)).key,currentScore.key);
+// A current document failure must still offer the readable native fallback.
+currentScore.onError();index=0;
+const fallback=scoreModule.exports({rows:parseSong(source,2,true),fitMode:"width",onFitFont:v=>fitted.push(v)});
+assert.ok(fallback.children.some(child=>child.type==="Legacy"));
