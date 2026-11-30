@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="../admin-position-editor.css">
 <style>body{margin:16px;background:#12171c;color:#fff;font-family:Inter,sans-serif}#score{font-size:19px;width:320px}</style>
 </head><body><main id="score"></main><p id="result" data-status="pending">PENDING</p>
-<script src="../song-chords.js"></script><script src="../score-layout.js"></script><script src="../score-reader.js"></script><script src="../studio-core.js"></script><script src="../studio-score-view.js"></script><script src="../score-position-gesture.js"></script><script src="../admin-position-editor.js"></script>
+<script src="../song-chords.js"></script><script src="../score-layout.js"></script><script src="../score-reader.js"></script><script src="../studio-core.js"></script><script src="../studio-score-view.js"></script><script src="../score-position-gesture.js"></script><script src="../chord-notation.js"></script><script src="../admin-position-editor.js"></script>
 <script>
 (async()=>{
  const report=document.getElementById("result"),target=document.getElementById("score");
@@ -125,7 +125,7 @@
   // In-place editor: add a chord to plain lyrics and change/remove it.
   const host=document.createElement("div");document.body.append(host);
   let draft="Una frase",edits=0;
-  const session=await ShalomAdminChordEditor.mount(host,{source:draft,onApply(next,previous){assert(previous===draft,"Current draft only");draft=next;edits++;}});
+  const session=await ShalomAdminChordEditor.mount(host,{source:draft,key:"C",onApply(next,previous){assert(previous===draft,"Current draft only");draft=next;edits++;}});
   const control=name=>host.querySelector("[data-"+name+"]");
   const plain=host.querySelector(".score-plain"),range=document.createRange();range.setStart(plain.firstChild,4);range.collapse(true);
   const x=range.getBoundingClientRect().left,y=plain.getBoundingClientRect().top+2;
@@ -152,6 +152,11 @@
   control("expand").click();await new Promise(resolve=>setTimeout(resolve,50));
   assert(!control("confirm").disabled&&draft==="Una (Em)frase"&&edits===4,"Reduce preserves pending edit");
   control("confirm").click();assert(draft==="Una (Dm)frase"&&edits===5,"Confirm after reducing writes once");
+  const chooseNotation=mode=>{control("notation").value=mode;control("notation").dispatchEvent(new Event("change"));};
+  chooseNotation("es");assert(host.querySelector(".score-chord").textContent==="Rem"&&draft==="Una (Dm)frase","Spanish display preserves draft");
+  chooseNotation("roman");assert(host.querySelector(".score-chord").textContent==="ii"&&edits===5,"Roman display preserves draft");
+  selectFirst();control("symbol").value="V7";control("replace").click();control("confirm").click();assert(draft==="Una (G7)frase"&&edits===6,"Roman edit saves canonical chord at original anchor");
+  chooseNotation("en");assert(host.querySelector(".score-chord").textContent==="G7","English display restored");
   session.destroy();host.remove();
   // A delayed font response cannot mount an obsolete tab over a new session.
   const stale=document.createElement("div");stale.textContent="Sesión actual";document.body.append(stale);

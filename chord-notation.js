@@ -42,7 +42,7 @@
   const m=/^([#b]?)(VII|III|VI|IV|II|V|I|vii|iii|vi|iv|ii|v|i)(.*)$/.exec(s);
   if(!m||(!allowQuality&&m[3])||(allowQuality&&!suffix.test(m[3])))throw Error("Escribe un grado válido: I, ii, V7, bVII o vi.");
   let q=m[3];
-  if(allowQuality&&m[2]===m[2].toLowerCase()&&!/^(?:m|dim)/.test(q))q="m"+q;
+  if(allowQuality&&m[2]===m[2].toLowerCase()&&!/^(?:m(?!aj)|dim)/.test(q))q="m"+q;
   if(!suffix.test(q))throw Error("Tipo de acorde romano inválido.");
   return rootForDegree(m[1],m[2],t)+q;
  }
@@ -52,7 +52,7 @@
    const t=tonic(key);
    if(!t)throw Error("Indica primero el tono original del canto.");
    const p=s.split("/");
-   if(p.length>2)throw Error("Usa un solo bajo después de /.");
+   if(p.length>2||p.length===2&&!p[1])throw Error("Usa un solo bajo después de /.");
    // Slash in the editor always identifies an explicit bass, not a secondary dominant.
    return romanPart(p[0],t,true)+(p[1]?"/"+romanPart(p[1],t,false):"");
   }

@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict"),n=require("../chord-notation.js"),chords=require("../song-chords.js");
 let checked=0;
 function eq(a,b){assert.equal(a,b);checked++;}
-for(const [canonical,spanish,roman] of [["C","Do","I"],["Dm","Rem","ii"],["Em","Mim","iii"],["F","Fa","IV"],["G7","Sol7","V7"],["Am","Lam","vi"],["Bdim","Sidim","viidim"],["Bb","Sib","bVII"],["G/B","Sol/Si","V/VII"],["F#m7","Fa#m7","#iv7"],["Cmaj7","Domaj7","Imaj7"]]){
+for(const [canonical,spanish,roman] of [["C","Do","I"],["Dm","Rem","ii"],["Em","Mim","iii"],["F","Fa","IV"],["G7","Sol7","V7"],["Am","Lam","vi"],["Bdim","Sidim","viidim"],["Bb","Sib","bVII"],["G/B","Sol/Si","V/VII"],["F#m7","Fa#m7","#iv7"],["Cmaj7","Domaj7","Imaj7"],["Ammaj7","Lammaj7","vimaj7"]]){
  eq(n.format(canonical,"es"),spanish);eq(n.toCanonical(spanish,"es"),canonical);
  eq(n.format(canonical,"roman","C"),roman);eq(n.toCanonical(roman,"roman","C"),canonical);
 }

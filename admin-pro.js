@@ -340,12 +340,13 @@ function apBindSongs() {
     lyricsEditor.before(tabs);lyricsEditor.after(host);
     const lyricsTab=tabs.querySelector("[data-lyrics-tab]"),musicTab=tabs.querySelector("[data-music-tab]");
     let generation=0;
-    const options=()=>({source:lyricsEditor.value,onApply:(next,previous)=>{
+    const options=()=>({source:lyricsEditor.value,key:Number(ap$('[name="capo_position"]')?.value||0)>0?(ap$('[name="capo_key"]')?.value||""):(ap$('[name="tone"]')?.value||""),onApply:(next,previous)=>{
       if(!lyricsEditor.isConnected||lyricsEditor.value!==previous)throw Error("El borrador cambió. Vuelve a abrir el editor.");
       lyricsEditor.value=next;apCaptureSongDraft();apUpdatePreview();
     }});
     function showLyrics(){generation++;apMusicalSession?.destroy();apMusicalSession=null;host.hidden=true;lyricsEditor.hidden=false;lyricsTab.setAttribute("aria-pressed","true");musicTab.setAttribute("aria-pressed","false");musicTab.disabled=false;}
     lyricsTab.addEventListener("click",showLyrics);
+    for(const name of ["tone","capo_position","capo_key"])ap$('[name="'+name+'"]')?.addEventListener("change",()=>{if(!host.hidden)showLyrics();});
     musicTab.addEventListener("click",async()=>{
       if(!host.hidden)return;
       const current=++generation;musicTab.disabled=true;lyricsEditor.hidden=true;host.hidden=false;

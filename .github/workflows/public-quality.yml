@@ -259,6 +259,7 @@ jobs:
         run: |
           node tests/chord-engine-parity.cjs
           node tests/chord-edit-operations.cjs
+          node tests/chord-notation.cjs
 
       - name: Verify canonical chord parser ownership and exact markup
         run: node tests/canonical-chord-parser.cjs
