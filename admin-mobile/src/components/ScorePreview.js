@@ -5,13 +5,14 @@ const {View,Text,ScrollView,useWindowDimensions}=require("react-native");
 const {S,C}=require("../styles");
 const {renderLines}=require("../score");
 const {sourceRows}=require("../chords");
+const notation=require("../chord-notation");
 const {WebView}=require("react-native-webview");
 const {scoreHtml}=require("../web-score-html");
 const scoreAssets=require("../score-reader-assets");
 const {editorDocument,script:positionScript}=require("../position-edit");
 const {requestViewport,receiveViewport}=require("../score-preview-viewport");
 const h=React.createElement;
-function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0,onZoom,onPosition,onSelection,onReady}){
+function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0,onZoom,onPosition,onSelection,onReady,notationMode="en",musicalKey=""}){
  const [failed,setFailed]=useState(false);
  const web=React.useRef(null);
  const {height}=useWindowDimensions();
@@ -22,8 +23,8 @@ function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0
  const html=React.useMemo(()=>{
   viewport.current=requestViewport(viewport.current,request);
   const current=viewport.current;
-  return scoreHtml(sourceRows(value).map(entry=>entry.row),current.font,{scrollDocument:true,mode:current.fitWidth?"width":"manual"},scoreAssets);
- },[value,request,interactive]);
+  return scoreHtml(notation.displayRows(sourceRows(value).map(entry=>entry.row),notationMode,musicalKey),current.font,{scrollDocument:true,mode:current.fitWidth?"width":"manual"},scoreAssets);
+ },[value,request,interactive,notationMode,musicalKey]);
  const source=React.useMemo(()=>({html:interactive?editorDocument(html):html}),[html,interactive]);
  React.useEffect(()=>setFailed(false),[html]);
  function receive(event){
@@ -36,7 +37,7 @@ function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0
    if(message.type==="chord-position")onPosition(message);else if(message.type==="chord-selected"||message.type==="lyric-selected")onSelection?.(message);else if(message.type==="position-editor-ready")onReady?.(message.available===true);
   }catch(_){}
  }
- if(failed)return h(View,{style:frameStyle},h(Text,{style:S.note},"Vista previa simplificada: no permite verificar la alineación exacta."),h(ScrollView,{horizontal:true,nestedScrollEnabled:true},
+ if(failed)return h(View,{style:frameStyle},h(Text,{style:S.note},"Vista previa simplificada en inglés: no permite verificar la alineación exacta."),h(ScrollView,{horizontal:true,nestedScrollEnabled:true},
   h(ScrollView,{contentContainerStyle:{padding:4}},renderLines(value).map((line,i)=>h(Text,{key:i,style:[line.type==="chords"?S.chords:line.type==="section"?S.kicker:S.lyrics,{fontSize:font,lineHeight:font*1.6}]},line.text)))));
  return h(WebView,{ref:web,source,originWhitelist:["*"],javaScriptEnabled:true,domStorageEnabled:false,
   allowFileAccess:false,mixedContentMode:"never",setSupportMultipleWindows:false,

@@ -73,12 +73,12 @@ assert.match(app,/api\.remove\(type,record\.id\|\|record\.content_key,owner\)/);
 // Both Admin previews must use the very same proportional reader, not a column-only renderer.
 const scorePreview=fs.readFileSync("src/components/ScorePreview.js","utf8");
 assert.match(editorScreen,/h\(ScorePreview,\{value:form\.lyrics,embedded:true\}\)/);
-assert.match(lyrics,/h\(ScorePreview,\{value:content,font,fitWidth,viewRevision,onZoom:observeZoom\}\)/);
-assert.match(lyrics,/h\(PositionEditor,\{value:content,font,fitWidth,viewRevision,onZoom:observeZoom,onChange\}\)/);
-assert.match(lyrics,/h\(PositionEditor,\{value:content,font,fitWidth,viewRevision,onZoom:observeZoom,onChange,embedded:true\}\)/);
+assert.match(lyrics,/h\(ScorePreview,\{value:content,font,fitWidth,viewRevision,onZoom:observeZoom,musicalKey,notationMode\}\)/);
+assert.match(lyrics,/h\(PositionEditor,\{value:content,font,fitWidth,viewRevision,onZoom:observeZoom,onChange,musicalKey,notationMode,onNotationChange:setNotationMode\}\)/);
+assert.match(lyrics,/h\(PositionEditor,\{value:content,font,fitWidth,viewRevision,onZoom:observeZoom,onChange,embedded:true,musicalKey,notationMode,onNotationChange:setNotationMode\}\)/);
 assert.match(scorePreview,/message\.type==="lyric-selected"/);
 assert.match(editorScreen,/Colaboradores/);
-assert.match(scorePreview,/scoreHtml\(sourceRows\(value\)\.map\(entry=>entry\.row\),current\.font,\{scrollDocument:true,mode:current\.fitWidth\?"width":"manual"\},scoreAssets\)/);
+assert.match(scorePreview,/scoreHtml\(notation\.displayRows\(sourceRows\(value\)\.map\(entry=>entry\.row\),notationMode,musicalKey\),current\.font,\{scrollDocument:true,mode:current\.fitWidth\?"width":"manual"\},scoreAssets\)/);
 assert.match(scorePreview,/interactive\?editorDocument\(html\):html/);
 assert.match(scorePreview,/onLoadEnd:\(\)=>web\.current\?\.injectJavaScript\(positionScript\)/);
 assert.doesNotMatch(editorScreen,/renderLines\(/);

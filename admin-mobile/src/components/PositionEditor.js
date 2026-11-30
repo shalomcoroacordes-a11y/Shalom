@@ -3,10 +3,11 @@ const React=require("react");
 const {View,Text,Pressable,TextInput}=require("react-native");
 const {S,C}=require("../styles");
 const ScorePreview=require("./ScorePreview");
-const {applyPosition,editChord,describePosition}=require("../position-edit");
+const {sourceRows,applyPosition,editChord,describePosition}=require("../position-edit");
+const notation=require("../chord-notation");
 const h=React.createElement;
-function action(label,onPress){return h(Pressable,{style:S.lyricTool,onPress,accessibilityRole:"button"},h(Text,{style:{color:C.text,fontWeight:"700",fontSize:12}},label));}
-function PositionEditor({value,font,fitWidth,viewRevision,onZoom,onChange,embedded=false}){
+function action(label,onPress,{selected=false,disabled=false}={}){return h(Pressable,{key:label,style:[S.lyricTool,selected?{borderColor:C.text}:null,disabled?{opacity:.45}:null],onPress,disabled,accessibilityRole:"button",accessibilityState:{selected,disabled}},h(Text,{style:{color:C.text,fontWeight:"700",fontSize:12}},label));}
+function PositionEditor({value,font,fitWidth,viewRevision,onZoom,onChange,embedded=false,musicalKey="",notationMode="en",onNotationChange}){
  const [pending,setPending]=React.useState(null),[error,setError]=React.useState("");
  const [undo,setUndo]=React.useState(null),[symbol,setSymbol]=React.useState("");
  const [selection,setSelection]=React.useState(null),[ready,setReady]=React.useState(false),[attempt,setAttempt]=React.useState(0);
@@ -14,10 +15,14 @@ function PositionEditor({value,font,fitWidth,viewRevision,onZoom,onChange,embedd
  const active=pending?.before===value?pending:null;
  const chosen=selection?.source===value?selection:null;
  const isChord=chosen?.type==="chord-selected";
+ const hasKey=notation.hasKey(musicalKey),mode=notationMode==="roman"&&!hasKey?"en":notationMode;
+ function switchMode(next){if(active||next===mode||next==="roman"&&!hasKey)return;setSelection(null);setSymbol("");setError("");setReady(false);onNotationChange?.(next);}
+ React.useEffect(()=>{setSelection(null);setSymbol("");},[mode,musicalKey]);
  function select(message){setSelection({...message,source:value});setSymbol(message.chord||"");setError("");}
  function propose(message){
   if(active)return;
   try{
+   if(["add","replace"].includes(message.type)){const original=message.type==="replace"?sourceRows(value)[message.row]?.row.anchors?.[message.anchor]?.chord:null;message={...message,chord:notation.editSymbol(message.chord,mode,musicalKey,original)};}
    const next=message.type==="chord-position"?applyPosition(value,message):editChord(value,message);setError("");
    if(next!==value)setPending({before:value,next,target:describePosition(value,message)});
   }catch(e){setError(e.message);}
@@ -30,10 +35,12 @@ function PositionEditor({value,font,fitWidth,viewRevision,onZoom,onChange,embedd
  function revert(){if(undo?.after===value){onChange(undo.before);setUndo(null);setPending(null);}}
  return h(View,{style:{...(embedded?{}:{flex:1}),gap:8}},
   h(Text,{style:S.note},active?active.target+" · Comprueba antes de confirmar.":"Toca una letra para agregar un acorde. Selecciona uno existente para cambiarlo, moverlo o eliminarlo."),
-  h(ScorePreview,{key:attempt,value:active?.next??value,font,fitWidth,viewRevision,onZoom,embedded,onPosition:active?undefined:propose,onSelection:select,onReady:available=>{setReady(available?true:"timeout");setError(available?"":"No se pudo conectar el lector proporcional. Pulsa Reintentar.");}}),
+  h(View,{style:{flexDirection:"row",flexWrap:"wrap",gap:7}},...[["en","Inglés"],["es","Español"],["roman","Romano"]].map(([id,label])=>action(label,()=>switchMode(id),{selected:mode===id,disabled:!!active||id==="roman"&&!hasKey}))),
+  mode==="roman"||!hasKey?h(Text,{style:S.note},hasKey?"Grados respecto de "+musicalKey+" (escala mayor de referencia). / indica el bajo.":"Indica el tono de las figuras para usar grados romanos."):null,
+  h(ScorePreview,{key:attempt,value:active?.next??value,font,fitWidth,viewRevision,onZoom,embedded,notationMode:mode,musicalKey,onPosition:active?undefined:propose,onSelection:select,onReady:available=>{setReady(available?true:"timeout");setError(available?"":"No se pudo conectar el lector proporcional. Pulsa Reintentar.");}}),
   !active&&chosen?h(View,{style:{gap:7}},
    h(Text,{style:S.note},(isChord?"Acorde: "+chosen.chord+" · ":"")+describePosition(value,chosen)),
-   h(TextInput,{value:symbol,onChangeText:setSymbol,placeholder:"Ej. Em, Bb, G/B",placeholderTextColor:C.muted,autoCorrect:false,autoCapitalize:"none",style:S.input,accessibilityLabel:"Nombre del acorde"}),
+   h(TextInput,{value:symbol,onChangeText:setSymbol,placeholder:mode==="es"?"Ej. Mim, Sib, Sol/Si":mode==="roman"?"Ej. ii, V7, vi":"Ej. Em, Bb, G/B",placeholderTextColor:C.muted,autoCorrect:false,autoCapitalize:"none",style:S.input,accessibilityLabel:"Nombre del acorde"}),
    h(View,{style:{flexDirection:"row",flexWrap:"wrap",gap:8}},
     action("＋ Acorde",()=>propose({...chosen,type:"add",chord:symbol.trim()})),
     isChord?action("Cambiar",()=>propose({...chosen,type:"replace",chord:symbol.trim()})):null,

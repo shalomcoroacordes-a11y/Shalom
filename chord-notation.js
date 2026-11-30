@@ -75,5 +75,25 @@
    return d+q+(bass?"/"+bass:"");
   }catch(_){return chord;}
  }
- return Object.freeze({format,toCanonical,hasKey:key=>!!tonic(key)});
+ // Preserve source identity when a displayed symbol is confirmed unchanged.
+ function editSymbol(input,mode,key,original){
+  const s=clean(input);
+  return original&&s===format(original,mode,key)?original:toCanonical(s,mode,key);
+ }
+ // Change display labels only, never source character indices.
+ function displayRows(rows,mode,key){
+  if(mode==="en")return rows;
+  const label=c=>format(c,mode,key);
+  return rows.map(row=>{
+   if(row.kind==="chords"){
+    const anchors=row.anchors.map(a=>({...a,chord:label(a.chord)}));
+    let chordLine="";
+    for(const a of anchors)chordLine=chordLine.padEnd(Math.max(a.position,chordLine.length?chordLine.length+1:0)," ")+a.chord;
+    return {...row,anchors,chordLine};
+   }
+   if(row.kind==="chordsOnly")return {...row,text:row.text.replace(/\S+/g,label)};
+   return row;
+  });
+ }
+ return Object.freeze({format,toCanonical,editSymbol,displayRows,hasKey:key=>!!tonic(key)});
 });
