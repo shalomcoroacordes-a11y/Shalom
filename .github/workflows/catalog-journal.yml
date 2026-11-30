@@ -5,6 +5,8 @@ on:
       - 'docs/catalog-sync/**'
       - 'tests/sql/catalog-journal.sql'
       - 'tests/catalog-delta-core.cjs'
+      - 'tests/catalog-incremental-sync.cjs'
+      - 'mobile/src/catalog-incremental-sync.js'
       - 'mobile/src/catalog-delta-core.js'
       - '.github/workflows/catalog-journal.yml'
   workflow_dispatch:
@@ -30,7 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test pure incremental catalog core
-        run: node tests/catalog-delta-core.cjs
+        run: |
+          node tests/catalog-delta-core.cjs
+          node tests/catalog-incremental-sync.cjs
       - name: Test catalog journal with synthetic PostgreSQL fixtures
         env:
           PGHOST: 127.0.0.1
