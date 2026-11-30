@@ -93,6 +93,7 @@ function createApi(fetcher,auth){
   const column=ID_FIELDS[table]||"id";
   return raw("/rest/v1/"+quote(table)+"?"+column+"=eq."+quote(id),"DELETE",undefined,"return=representation",owner);
  }
+ async function catalogManifest(owner){return raw("/rest/v1/rpc/shalom_admin_catalog_manifest","POST",{},undefined,owner);}
  async function myAccess(owner){return raw("/rest/v1/rpc/admin_my_access","POST",{},undefined,owner);}
  async function redeem(){return raw("/rest/v1/rpc/admin_redeem_invite","POST",{});}
  async function roles(owner){
@@ -121,6 +122,6 @@ function createApi(fetcher,auth){
  async function restoreSong(trashId,owner){return recoveryRpc("admin_restore_song_complete",{p_trash_id:trashId},owner);}
  async function blockUser(id,reason,owner){return raw("/rest/v1/rpc/admin_block_user","POST",{p_user_id:id,p_reason:reason||""},undefined,owner);}
  async function unblockUser(id,owner){return raw("/rest/v1/rpc/admin_unblock_user","POST",{p_user_id:id},undefined,owner);}
- return{raw,list,find,publish,remove,myAccess,redeem,roles,createRole,changeRole,assignUserRoles,setPermissionOverride,invite,restoreSong,blockUser,unblockUser};
+ return{raw,list,find,publish,remove,myAccess,catalogManifest,redeem,roles,createRole,changeRole,assignUserRoles,setPermissionOverride,invite,restoreSong,blockUser,unblockUser};
 }
 module.exports={createApi};
