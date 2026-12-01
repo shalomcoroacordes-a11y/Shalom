@@ -108,7 +108,7 @@
     $("#syncButton").textContent = "Buscar actualizaciones";
   }
 
-  async function fetchAll(table, idField = "id", optional = false) {
+  async function fetchAll(table, idField = "id", optional = false, missingValue = []) {
     const records = [];
     let cursor = null;
     for (;;) {
@@ -124,7 +124,7 @@
         headers: { "apikey": PUBLISHABLE_KEY, "Accept": "application/json" }
       });
       if (!response.ok) {
-        if (optional && cursor === null && response.status === 404) { const body = await response.json().catch(() => null); if (["PGRST205","42P01"].includes(body?.code)) return []; }
+        if (optional && cursor === null && response.status === 404) { const body = await response.json().catch(() => null); if (["PGRST205","42P01"].includes(body?.code)) return missingValue; }
         throw new Error("Error consultando " + table + " (HTTP " + response.status + ").");
       }
       const rows = await response.json();
@@ -204,7 +204,11 @@
         const keys={...Object.fromEntries(TABLES.map(table=>[table,"id"])),song_studio_arrangements:"song_id"};
         result={mode:"legacy",snapshot:{data:await fetchCatalog(keys,true)}};
       }
-      if(result.mode==="unchanged"){
+      const versions=window.ShalomSongVersions;
+      if(!versions)throw Error("Actualiza la página para cargar las versiones musicales.");
+      // Optional sidecar: never change the deployed incremental table manifest.
+      const versionRows=versions.resolveRows(previous?.data.song_versions,await fetchAll("song_versions","id",true,null));
+      if(result.mode==="unchanged"&&versions.sameRows(previous?.data.song_versions,versionRows)){
         state.autoFailures=0;
         state.snapshot=previous;
         state.summary=transport.songSummary(previous.data.songs,previous.data.songs);
@@ -213,7 +217,7 @@
         setMessage("Estás al día. No hay novedades.");
         return;
       }
-      const data={...result.snapshot.data};
+      const data={...result.snapshot.data,song_versions:versionRows};
       data.songs=studio.attachArrangements(data.songs,data.song_studio_arrangements);
       const snapshot = {
         version: 1,
@@ -231,7 +235,7 @@
       renderFilters();
       renderList();
       if (state.activeId) {if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false);else backToList();}
-      setMessage(result.mode==="delta"?"Novedades guardadas. Tus cantos siguen disponibles sin internet.":"Copia completa guardada. Ya puedes desactivar internet y consultar tus cantos.");
+      setMessage(result.mode==="delta"||result.mode==="unchanged"?"Novedades guardadas. Tus cantos siguen disponibles sin internet.":"Copia completa guardada. Ya puedes desactivar internet y consultar tus cantos.");
       if (manual && navigator.storage && typeof navigator.storage.persist === "function") {
         try { await navigator.storage.persist(); } catch (_) { /* No todos los navegadores permiten persistencia. */ }
       }
@@ -300,6 +304,8 @@
       _links: (links.get(song.id) || []).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
       _capos: (capos.get(song.id) || []).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
     })).sort((a, b) => compare(a.title, b.title));
+    state.versionsForSong=window.ShalomSongVersions?.buildFamilies(state.songs,data.song_versions)||(()=>[]);
+    state.relatedForSong=window.ShalomSongVersions?.buildRelated(state.songs,data.song_versions)||(()=>[]);
   }
 
   function makeOption(select, id, label) {
@@ -355,6 +361,7 @@
       if (categoryIds && !song._categories.some((row) => categoryIds.has(row.id))) return false;
       if (!query) return true;
       const searchable = [song.title, song.lyrics, song.tone,
+        state.versionsForSong(song.id).find(option=>String(option.song.id)===String(song.id))?.label,
         ...song._artists.map((item) => item.name),
         ...song._categories.map((item) => item.name)].join(" ");
       return normalize(searchable).includes(query);
@@ -364,7 +371,9 @@
   function renderList() {
     const list = $("#songList");
     list.replaceChildren();
-    const results = filteredSongs();
+    const matched = filteredSongs();
+    const individual=Boolean($("#songSearch").value.trim()||$("#artistFilter").value);
+    const results=individual?matched.map(song=>({song,count:1,artists:""})):window.ShalomSongVersions.groupLibrary(matched,state.versionsForSong);
     $("#resultCount").textContent = results.length + (results.length === 1 ? " resultado" : " resultados");
     if (!state.snapshot) {
       list.append(simple("div", "empty", "Primero descarga el cancionero conectado a internet."));
@@ -374,15 +383,16 @@
       list.append(simple("div", "empty", "No encontramos canciones con estos filtros."));
       return;
     }
-    for (const song of results.slice(0, state.limit)) {
+    for (const {song,count,ids,artists} of results.slice(0, state.limit)) {
       const btn = simple("button", "song-item");
       btn.type = "button";
       const content = simple("span");
       content.append(simple("strong", "", song.title || "Sin título"));
-      const meta = uniq([...song._artists.map((row) => row.name), song.tone ? "Tono " + song.tone : ""]);
+      const option=state.versionsForSong(song.id).find(item=>String(item.song.id)===String(song.id));
+      const meta = count>1?[artists,count+" versiones musicales"].filter(Boolean):uniq([...song._artists.map((row) => row.name),option?.label,song.tone ? "Tono " + song.tone : ""]);
       content.append(simple("small", "", meta.join(" · ") || "Ver letra y acordes"));
       btn.append(content, simple("span", "arrow", "›"));
-      btn.addEventListener("click", () => showSong(song.id));
+      btn.addEventListener("click", () => count>1?showVersionFamily(song,ids):showSong(song.id));
       list.append(btn);
     }
     if (results.length > state.limit) {
@@ -391,6 +401,56 @@
       more.addEventListener("click", () => { state.limit += 80; renderList(); });
       list.append(more);
     }
+  }
+
+  function showVersionFamily(song,ids) {
+    const list=$("#songList");
+    list.replaceChildren();
+    const back=simple("button","small-btn","‹ Biblioteca de cantos");
+    back.type="button";back.addEventListener("click",renderList);
+    list.append(back,simple("h2","",song.title));
+    const allowed=new Set(ids.map(String));
+    const options=state.versionsForSong(song.id).filter(item=>allowed.has(String(item.song.id)));
+    for(const option of options){
+      const item=option.song,btn=simple("button","song-item");
+      btn.type="button";
+      const content=simple("span");
+      content.append(simple("strong","",item.title),simple("small","",[...item._artists.map(row=>row.name),window.ShalomSongVersions.optionLabel(option)].filter(Boolean).join(" · ")));
+      btn.append(content,simple("span","arrow","›"));
+      btn.addEventListener("click",()=>showSong(item.id));
+      list.append(btn);
+    }
+    $("#resultCount").textContent=options.length+" versiones musicales";
+  }
+
+  function renderMusicalRelations(song) {
+    const meta=$("#readerMeta");
+    let section=$("#offlineMusicalRelations");
+    if(section)section.remove();
+    const options=state.versionsForSong(song.id),related=state.relatedForSong(song.id);
+    if(options.length<2&&!related.length)return;
+    section=simple("div","");section.id="offlineMusicalRelations";
+    if(options.length>1){
+      const label=simple("label","","Versión musical");
+      const select=simple("select","");select.setAttribute("aria-label","Versión musical");
+      for(const option of options){
+        const item=simple("option","",option.song.title+" · "+window.ShalomSongVersions.optionLabel(option));
+        item.value=String(option.song.id);select.append(item);
+      }
+      select.value=String(song.id);select.addEventListener("change",()=>showSong(select.value));
+      label.append(select);section.append(label);
+    }
+    if(related.length){
+      section.append(simple("h3","","Cantos relacionados"));
+      for(const item of related){
+        const button=simple("button","song-item");button.type="button";
+        const content=simple("span");
+        content.append(simple("strong","",item.song.title),simple("small","",[item.label,item.notes].filter(Boolean).join(" · ")));
+        button.append(content,simple("span","arrow","›"));
+        button.addEventListener("click",()=>showSong(item.song.id));section.append(button);
+      }
+    }
+    meta.insertAdjacentElement("afterend",section);
   }
 
   function simple(tag, className = "", content = "") {
@@ -490,6 +550,7 @@
       song.difficulty,
       ...song._categories.map((category) => state.categoryPath(category))
     ].filter(Boolean).join(" · ");
+    renderMusicalRelations(song);
     renderCapoControls(song);
     renderLyrics(song);
     const more = $("#readerAdditional");

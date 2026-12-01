@@ -1,4 +1,5 @@
 // Independent song arrangements; never conflate with capo variants.
+(function(root){
 const TABLE="song_versions";
 const relationKind=row=>row.relation_kind==null?"version":row.relation_kind;
 const isVersion=row=>relationKind(row)==="version";
@@ -76,4 +77,7 @@ function optionLabel(option){
  const song=option.song,capo=Number(song.capo_position||0);
  return [option.label,song.tone?"Tono "+song.tone:null,capo>0?"Capo "+capo+(song.capo_key?" · Figuras en "+song.capo_key:""):"Sin capo"].filter(Boolean).join(" · ");
 }
-module.exports={TABLE,validateRows,resolveRows,sameRows,buildFamilies,buildRelated,groupLibrary,optionLabel};
+const api={TABLE,validateRows,resolveRows,sameRows,buildFamilies,buildRelated,groupLibrary,optionLabel};
+if(typeof module==='object'&&module.exports)module.exports=api;
+else root.ShalomSongVersions=api;
+})(typeof globalThis!=='undefined'?globalThis:this);

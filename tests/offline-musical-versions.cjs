@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const context={};vm.createContext(context);vm.runInContext(fs.readFileSync("mobile/src/song-versions-core.js","utf8"),context);
+const versions=context.ShalomSongVersions;
+const songs=[{id:"a",title:"Gloria",_artists:[{name:"Coro"}]},{id:"b",title:"Gloria en el cielo",_artists:[{name:"Otro"}],tone:"D",capo_position:2},{id:"c",title:"Fragmento",_artists:[]}];
+const rows=[{id:"r1",parent_song_id:"a",version_song_id:"b",label:"Coral"},{id:"r2",parent_song_id:"a",version_song_id:"c",relation_kind:"contains_fragment"}];
+const lookup=versions.buildFamilies(songs,rows),related=versions.buildRelated(songs,rows);
+assert.equal(lookup("a").length,2);assert.equal(lookup("c").length,0);assert.equal(related("a")[0].song.id,"c");
+assert.match(versions.optionLabel(lookup("b")[1]),/Coral.*Tono D.*Capo 2/);
+assert.equal(versions.groupLibrary(songs,lookup).length,2);assert.equal(versions.resolveRows(rows,null).length,2);assert.equal(versions.resolveRows(rows,[]).length,0);
+const offline=fs.readFileSync("offline.js","utf8"),html=fs.readFileSync("offline.html","utf8"),worker=fs.readFileSync("offline-sw.js","utf8");
+assert.match(offline,/resolveRows\(previous\?\.data\.song_versions,await fetchAll\("song_versions","id",true,null\)\)/);
+assert.match(offline,/result\.mode==="unchanged"&&versions\.sameRows/);
+assert.match(offline,/song_versions:versionRows/);
+assert.match(offline,/showVersionFamily\(song,ids\)/);
+assert.match(offline,/renderMusicalRelations\(song\)/);
+assert.ok(html.indexOf("song-versions-core.js")<html.indexOf("offline.js"));
+assert.match(worker,/\.\/mobile\/src\/song-versions-core\.js/);
+console.log("Web offline: common family model, separate fragment links, legacy sidecar, cache shell and independent selection.");
