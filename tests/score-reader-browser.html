@@ -143,8 +143,13 @@
   const expanded=document.querySelector(".admin-position-expanded");
   assert(expanded?.open&&expanded.contains(host)&&draft==="Una frase"&&edits===3,"Expanded editor uses same draft and host");
   control("undo").click();assert(draft==="Una (Em)frase"&&edits===4,"Undo survives expansion");
-  control("expand").click();await new Promise(resolve=>setTimeout(resolve,50));
+  control("expand").click();
   assert(!expanded.isConnected&&host.isConnected&&draft==="Una (Em)frase","Reducing preserves edited draft");
+  // Reopen immediately: a delayed close event from the old dialog must not close the new one.
+  control("expand").click();const reopened=document.querySelector(".admin-position-expanded");
+  expanded.dispatchEvent(new Event("close"));
+  assert(reopened?.open&&reopened.contains(host)&&draft==="Una (Em)frase","Old close cannot restore a new dialog");
+  control("expand").click();assert(!reopened.isConnected&&host.isConnected,"Immediate reduction keeps host");
   // A pending edit survives expand and reduce without changing the draft.
   selectFirst();control("symbol").value="Dm";control("replace").click();
   assert(!control("confirm").disabled&&draft==="Una (Em)frase","Replacement pending");

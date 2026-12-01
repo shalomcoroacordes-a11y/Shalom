@@ -32,22 +32,23 @@
   let expanded=null,placeholder=null,destroyed=false;
   const expand=get("expand");
   function resize(){controller?.clear();reader.relayout(panel.querySelector(".score-proportional"));selection=null;get("symbol").value="";controls();}
-  function restore(){
-    if(!expanded)return;
-    const modal=expanded;expanded=null;
+  function restore(modal){
+    if(!modal||expanded!==modal)return;
+    expanded=null;
     if(placeholder?.isConnected)placeholder.replaceWith(host);
     placeholder=null;modal.remove();
     expand.textContent="⤢ Ampliar";expand.setAttribute("aria-expanded","false");
     if(!destroyed&&host.isConnected){resize();expand.focus({preventScroll:true});}
   }
   function enlarge(){
-    if(expanded){expanded.close();return;}
+    if(expanded){const modal=expanded;modal.close();restore(modal);return;}
     if(host.tagName==="DIALOG")return;
     placeholder=doc.createComment("editor musical");
     host.before(placeholder);
     expanded=doc.createElement("dialog");expanded.className="admin-position-expanded";expanded.setAttribute("aria-label","Editor musical ampliado");
     doc.body.append(expanded);expanded.append(host);
-    expanded.addEventListener("close",restore,{once:true});
+    const modal=expanded;
+    modal.addEventListener("close",()=>restore(modal),{once:true});
     expanded.showModal();expand.textContent="↙ Reducir";expand.setAttribute("aria-expanded","true");resize();
   }
   if(host.tagName==="DIALOG")expand.hidden=true;

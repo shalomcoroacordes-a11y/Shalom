@@ -9,7 +9,7 @@ const native={View:"View",Text:"Text",TextInput:"TextInput",Pressable:"Pressable
 function load(file,dependencies){const m={exports:{}};new Function("require","module",fs.readFileSync(file,"utf8"))(n=>{assert.ok(n in dependencies,"Missing dependency "+n);return dependencies[n]},m);return m.exports;}
 const shared={react:React,"react-native":native,"../styles":{S,C}};
 const controls=load("src/components/Controls.js",shared);
-const {Field,CompositeEditor,NestedEditor}=load("src/components/EditorFields.js",{...shared,"../model":model,"../selector":selector,"../collection-capo-options":require("../src/collection-capo-options"),"../collection-cue-editor":"CollectionCueEditor","./Picker":"Picker","./LyricsEditor":"LyricsEditor","./Controls":controls});
+const {Field,CompositeEditor,NestedEditor}=load("src/components/EditorFields.js",{...shared,"../model":model,"../selector":selector,"../collection-capo-options":require("../src/collection-capo-options"),"../collection-song-selection":require("../src/collection-song-selection"),"../collection-cue-editor":"CollectionCueEditor","./Picker":"Picker","./LyricsEditor":"LyricsEditor","./Controls":controls});
 const calls=[];const props={form:{lyrics:"G",category_ids:["c"],parts:"[]",kind:"misa"},lists:{categories:[{id:"c",name:"Coro",song_type:"catolico"}],songs:[{id:"s",title:"Canto",tone:"G",lyrics:"[Coro]\nG\nTexto"}]},onChange:(...v)=>calls.push(v),createId:()=>"part-id"};
 const openCues=()=>calls.push(["cues"]);
 const lyrics=Field({...props,spec:["lyrics","Letra","multiline"],onOpenCues:openCues});assert.equal(lyrics.props.onOpenCues,openCues);lyrics.props.onOpenCues();assert.deepEqual(calls.pop(),["cues"]);assert.equal(lyrics.type,"LyricsEditor");lyrics.props.onChange("D");assert.deepEqual(calls.pop(),["lyrics","D"]);
@@ -31,5 +31,14 @@ state=["","","YouTube","Tutorial","","4","D"];cursor=0;action(NestedEditor({kind
 console.log("Admin: reusable controls, editor fields, relationships, medleys, links and capos verified.");
 
 const capoSong={...cp.songs[0],capo_position:2,capo_key:"F",_capos:[{id:"alt",capo_position:3,capo_key:"E"}]};
-cursor=0;const capoTree=CompositeEditor({...cp,songs:[capoSong],value:JSON.stringify([{song_id:"s",title:"A"},{song_id:"s",title:"B"}])});
+state=[];cursor=0;const capoTree=CompositeEditor({...cp,songs:[capoSong],value:JSON.stringify([{song_id:"s",title:"A"},{song_id:"s",title:"B"}])});
 const capoActions=flat(capoTree).filter(n=>n.type==="Pressable"&&hasText(n,"Capo 2 · F"));assert.equal(capoActions.length,2);capoActions[1].props.onPress();assert.equal(updates.at(-1)[0].capo_id,undefined);assert.equal(updates.pop()[1].capo_id,"main");
+
+// Replace exactly one occurrence only after confirmation.
+const replacement={id:"t",title:"Versión coral",tone:"D",lyrics:"D\nOtra letra",capo_position:2,capo_key:"C"};
+state=["",null,0];cursor=0;
+const replacing=CompositeEditor({...cp,songs:[replacement],value:JSON.stringify([{id:"first",song_id:"s",title:"Anterior",lyrics:"G",capo_id:"main",notes:"Conservar"},{id:"second",song_id:"s",title:"Segundo"}])});
+action(replacing,"Elegir").props.onPress();
+assert.equal(updates.length,0);
+alerts.pop()[2].find(x=>x.text==="Cambiar").onPress();
+const changed=updates.pop();assert.equal(changed[0].song_id,"t");assert.equal(changed[0].lyrics,replacement.lyrics);assert.equal(changed[0].notes,"Conservar");assert.equal(changed[0].capo_id,undefined);assert.equal(changed[1].song_id,"s");
