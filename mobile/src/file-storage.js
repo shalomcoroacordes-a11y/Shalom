@@ -3,6 +3,7 @@
 const { File, Paths } = require("expo-file-system");
 const { TABLES, SUPABASE_URL } = require("./config");
 const { validRevisions, updatePreferences } = require("./preference-core");
+const {validateCursor}=require("./catalog-snapshot-marker");
 // Hermes puede no implementar new URL(...) sin un polyfill.
 // Nunca interpretar la URL en la carga inicial de la app: un error aquí
 // cerraría SHALOM antes de montar la pantalla y abrir las colecciones.
@@ -37,6 +38,10 @@ function validSnapshot(snapshot) {
   if (snapshot.source != null && snapshot.source !== SHALOM_SOURCE) return false;
   if (snapshot.revision != null && (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0)) return false;
   if (snapshot.checksum != null && snapshot.checksum !== snapshotChecksum(snapshot.data)) return false;
+  if(snapshot.cursor != null){
+    try{validateCursor(snapshot.data,snapshot.cursor)}catch(_){return false}
+    if(snapshot.cursorChecksum!==snapshotChecksum({data:snapshot.data,cursor:snapshot.cursor}))return false;
+  }else if(snapshot.cursorChecksum!=null)return false;
   return TABLES.every(table => {
     const rows = snapshot.data[table];
     if (rows == null && ["medleys","repertoires"].includes(table)) return true;
@@ -69,17 +74,18 @@ async function readSnapshot() {
       : Date.parse(a.syncedAt) >= Date.parse(b.syncedAt) ? a : b;
   return {
     data: {...emptyData(),...latest.data}, syncedAt: latest.syncedAt,
-    storage: "archivo-local", slot: latest.slot, revision: latest.revision || 0
+    storage: "archivo-local", slot: latest.slot, revision: latest.revision || 0, cursor: latest.cursor || null
   };
 }
 
 let snapshotWrites = Promise.resolve();
-function saveSnapshot(data, lastSqlSync = null) {
-  const task = snapshotWrites.then(() => writeSnapshot(data, lastSqlSync));
+function saveSnapshot(data, lastSqlSync = null, cursor = null) {
+  const task = snapshotWrites.then(() => writeSnapshot(data, lastSqlSync, cursor));
   snapshotWrites = task.catch(() => {});
   return task;
 }
-async function writeSnapshot(data, lastSqlSync = null) {
+async function writeSnapshot(data, lastSqlSync = null, cursor = null) {
+  cursor=validateCursor(data,cursor);
   if (!data || !TABLES.every(table => Array.isArray(data[table]))) {
     throw new Error("El cancionero recibido está incompleto.");
   }
@@ -99,7 +105,8 @@ async function writeSnapshot(data, lastSqlSync = null) {
   const snapshot = {
     source: SHALOM_SOURCE, syncedAt, data, version: 1,
     revision: (last.revision || 0) + 1,
-    checksum: snapshotChecksum(data)
+    checksum: snapshotChecksum(data),
+    ...(cursor ? {cursor,cursorChecksum:snapshotChecksum({data,cursor})} : {})
   };
   // Sólo sobrescribe la ranura inactiva. La última copia buena sigue intacta.
   try {
@@ -107,7 +114,8 @@ async function writeSnapshot(data, lastSqlSync = null) {
     await next.write(JSON.stringify(snapshot));
     const test = await readSlot(nextSlot);
     if (!test || test.source !== SHALOM_SOURCE ||
-        JSON.stringify(test.data) !== JSON.stringify(data)) {
+        JSON.stringify(test.data) !== JSON.stringify(data) ||
+        JSON.stringify(test.cursor||null)!==JSON.stringify(cursor)) {
       throw new Error("No se pudo verificar que el archivo del cancionero se guardara completo.");
     }
     return syncedAt;

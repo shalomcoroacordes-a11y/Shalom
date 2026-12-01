@@ -55,7 +55,7 @@ const backup={
  async readSnapshot(){
   return savedFile||{data:Object.fromEntries(TABLES.map(t=>[t,[]])),syncedAt:null,storage:"archivo-local"};
  },
- async saveSnapshot(data,lastSqlSync){
+ async saveSnapshot(data,lastSqlSync,cursor=null){
   flags.fileWrites++;
   if(failFile)throw Error("Archivo de respaldo no disponible");
   const lastTime=Date.parse(savedFile?.syncedAt||"");
@@ -63,7 +63,7 @@ const backup={
   const next=Math.max(Date.now(),Number.isFinite(lastTime)?lastTime+1:0,
    Number.isFinite(sqlTime)?sqlTime+1:0);
   const syncedAt=new Date(next).toISOString();
-  savedFile={data:structuredClone(data),syncedAt,storage:"archivo-local"};
+  savedFile={data:structuredClone(data),syncedAt,storage:"archivo-local",cursor:structuredClone(cursor)};
   return syncedAt;
  },
  async readPreferences(){return structuredClone(filePrefs)},
@@ -76,6 +76,7 @@ vm.runInNewContext(source,{
   if(name==="./config")return {TABLES};
   if(name==="./file-storage")return backup;
   if(name==="./preference-core")return require("../src/preference-core");
+  if(name==="./catalog-snapshot-marker")return require("../src/catalog-snapshot-marker");
   if(name==="expo-sqlite")return {openDatabaseAsync:async filename=>{
    assert.equal(filename,"shalom-cancionero.db");return fakeDb;
   }};
@@ -179,5 +180,25 @@ function sample(songId){
  await api.setMetadataBatch({profile:"restored",favorites:"restored",collections:"restored",last_read:""});
  assert.equal(await api.getMetadata("profile"),"restored");assert.equal(filePrefs.data.favorites,"restored");
  assert.equal(filePrefs.revisions.profile,filePrefs.revisions.collections);
+ const marked=sample("marked");marked.song_studio_arrangements=[{song_id:"marked",arrangement:{v:1}}];
+ const cursor={epoch:"11111111-1111-1111-1111-111111111111",revision:"9007199254740993"};
+ await api.commitCatalog(marked,cursor);
+ assert.equal((await api.getCatalog()).cursor.revision,cursor.revision);
+ assert.equal((await api.getCatalog()).data.song_studio_arrangements[0].song_id,"marked");
+ failSql=true;
+ const newer=sample("newer");newer.song_studio_arrangements=[];
+ await api.commitCatalog(newer,{...cursor,revision:"9007199254740994"});
+ assert.equal((await api.getCatalog()).cursor.revision,"9007199254740994");
+ assert.equal((await api.getCatalog()).data.songs[0].id,"newer");
+ failSql=false;failFile=true;
+ await api.commitCatalog(marked,{...cursor,revision:"9007199254740995"});
+ assert.equal((await api.getCatalog()).cursor.revision,"9007199254740995");
+ assert.equal((await api.getCatalog()).data.songs[0].id,"marked");
+ failFile=false;
+ await assert.rejects(api.commitCatalog(sample("bad"),cursor),/Revisión/);
+ assert.equal((await api.getCatalog()).cursor.revision,"9007199254740995");
+ await api.commitCatalog(sample("legacy"));
+ assert.equal((await api.getCatalog()).cursor,null);
+ assert.equal(await api.getMetadata("favorites"),"restored");
  console.log("SHALOM: catalog and preference transactions, dual-backend reconciliation and partial failure recovery verified.");
 })().catch(error=>{console.error(error);process.exitCode=1});

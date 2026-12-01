@@ -10,13 +10,14 @@ function build(fetchImpl,{wifi=true,onCommit=()=>{}}={}){
  const code={exports:{}};
  const mock={
   module:code,exports:code.exports,AbortController,setTimeout,clearTimeout,
-  encodeURIComponent,fetch:fetchImpl,
+  encodeURIComponent,fetch:(url,options)=>url.includes("/rpc/shalom_catalog_status")?Promise.resolve({ok:false,status:404,json:async()=>({code:"PGRST202"})}):fetchImpl(url,options),
   require(name){
    if(name==="@react-native-community/netinfo")return {default:{fetch:async()=>({
     isConnected:true,isInternetReachable:true,type:wifi?"wifi":"cellular"})}};
    if(name==="./config")return {SUPABASE_URL:"https://example.invalid",
     PUBLISHABLE_KEY:"public",TABLES:["songs"]};
-   if(name==="./database")return {commitCatalog:async(data)=>{
+   if(name==="./catalog-incremental-sync")return require("../src/catalog-incremental-sync");
+   if(name==="./database")return {getCatalog:async()=>({data:{songs:[]},cursor:null}),commitCatalog:async(data)=>{
     db.commits.push(data);
     return onCommit(data)||"2026-11-20T00:00:00.000Z";
    }};

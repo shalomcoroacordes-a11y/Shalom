@@ -68,14 +68,23 @@ function prepareCatalog(owner,type,items){
   return [owner,type,id,JSON.stringify(row),fetched];
  });
 }
-async function writeCatalog(owner,entries){
+const MANIFEST_TYPE="__admin_catalog_manifest";
+async function writeCatalog(owner,entries,manifest=null,expected=null){
  const prepared=entries.map(([type,items])=>[type,prepareCatalog(owner,type,items)]);
+ if(manifest&&manifest.owner!==owner)throw Error("Manifiesto de otra cuenta");
  const db=await database();
  await db.withExclusiveTransactionAsync(async tx=>{
+  if(manifest){
+   const rows=await tx.getAllAsync("SELECT body FROM catalog WHERE owner=? AND type=?",owner,MANIFEST_TYPE);
+   const current=rows[0]?JSON.parse(rows[0].body):null;
+   if(JSON.stringify(current)!==JSON.stringify(expected))throw Error("El catálogo local cambió durante la descarga. Vuelve a actualizar.");
+  }
+  await tx.runAsync("DELETE FROM catalog WHERE owner=? AND type=?",owner,MANIFEST_TYPE);
   for(const [type,rows] of prepared){
    await tx.runAsync("DELETE FROM catalog WHERE owner=? AND type=?",owner,type);
    for(const row of rows)await tx.runAsync("INSERT INTO catalog(owner,type,id,body,fetched) VALUES(?,?,?,?,?)",...row);
   }
+  if(manifest)await tx.runAsync("INSERT INTO catalog(owner,type,id,body,fetched) VALUES(?,?,?,?,?)",owner,MANIFEST_TYPE,"manifest",JSON.stringify(manifest),now());
  });
 }
 async function cacheList(owner,type,items){
@@ -83,6 +92,14 @@ async function cacheList(owner,type,items){
 }
 async function cacheCatalog(owner,data,types){
  return writeCatalog(owner,types.map(type=>[type,data[type]]));
+}
+async function readManifest(owner){
+ const db=await database();
+ const rows=await db.getAllAsync("SELECT body FROM catalog WHERE owner=? AND type=?",owner,MANIFEST_TYPE);
+ return rows[0]?JSON.parse(rows[0].body):null;
+}
+async function cacheVerifiedCatalog(owner,data,types,manifest,expected){
+ return writeCatalog(owner,types.map(type=>[type,data[type]]),manifest,expected);
 }
 async function readCatalog(owner,types){
  const result=Object.fromEntries(types.map(type=>[type,[]]));
@@ -97,4 +114,4 @@ async function cachedList(owner,type){
  const rows=await db.getAllAsync("SELECT body FROM catalog WHERE owner=? AND type=?",owner,type);
  return rows.map(x=>JSON.parse(x.body));
 }
-module.exports={upsertDraft,listDrafts,dropDraft,status,isCurrentDraft,completeDraft,transitionDraft,cacheList,cachedList,cacheCatalog,readCatalog};
+module.exports={upsertDraft,listDrafts,dropDraft,status,isCurrentDraft,completeDraft,transitionDraft,cacheList,cachedList,cacheCatalog,readCatalog,readManifest,cacheVerifiedCatalog};

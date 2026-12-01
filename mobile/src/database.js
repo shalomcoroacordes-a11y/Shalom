@@ -1,6 +1,7 @@
 // SHALOM: SQLite en datos privados Android y respaldo en Archivos privados.
 const {TABLES}=require("./config");
 const backup=require("./file-storage");
+const {STUDIO_TABLE,CURSOR_TABLE,validateCursor}=require("./catalog-snapshot-marker");
 const {REVISION_KEY,validRevisions,mergePreferences,updatePreferences}=require("./preference-core");
 let SQLite=null;
 let nativeError=null;
@@ -37,8 +38,19 @@ async function sqliteCatalog(){
   if(item?.id!==row.record_id)throw Error("Identificador local incorrecto");
   data[row.table_name].push(item);
  }
+ const marker=rows.find(row=>row.kind==="record"&&row.table_name===CURSOR_TABLE&&row.record_id==="cursor");
+ let cursor=null;
+ if(marker){
+  data[STUDIO_TABLE]=rows.filter(row=>row.kind==="record"&&row.table_name===STUDIO_TABLE).map(row=>{
+   const item=JSON.parse(row.payload);
+   if(item?.song_id!==row.record_id)throw Error("Identificador Studio incorrecto");
+   return item;
+  });
+  cursor=validateCursor(data,JSON.parse(marker.payload));
+  if(!cursor)throw Error("Marcador de catálogo ausente");
+ }
  validate(data);
- return {data,syncedAt,storage:"sqlite"};
+ return {data,syncedAt,storage:"sqlite",cursor};
 }
 async function getCatalog(){
  let native=null,file=null,oneError=null;
@@ -60,7 +72,7 @@ function validate(data){
   }
  }
 }
-async function saveSQLite(data,syncedAt){
+async function saveSQLite(data,syncedAt,cursor){
  const db=await openDb();
  await db.withExclusiveTransactionAsync(async trx=>{
   await trx.runAsync("DELETE FROM catalog_records");
@@ -69,6 +81,10 @@ async function saveSQLite(data,syncedAt){
     await trx.runAsync("INSERT INTO catalog_records(table_name,record_id,payload) VALUES(?,?,?)",
      table,row.id,JSON.stringify(row));
    }
+  }
+  if(cursor){
+   for(const row of data[STUDIO_TABLE])await trx.runAsync("INSERT INTO catalog_records(table_name,record_id,payload) VALUES(?,?,?)",STUDIO_TABLE,row.song_id,JSON.stringify(row));
+   await trx.runAsync("INSERT INTO catalog_records(table_name,record_id,payload) VALUES(?,?,?)",CURSOR_TABLE,"cursor",JSON.stringify(cursor));
   }
   await trx.runAsync("INSERT INTO metadata(meta_key,meta_value) VALUES('last_sync',?) "+
    "ON CONFLICT(meta_key) DO UPDATE SET meta_value=excluded.meta_value",syncedAt);
@@ -82,13 +98,14 @@ function newerTimestamp(...values){
 // Serialize both backend writes. Otherwise concurrent commits can choose the
 // same recovery slot and finish SQLite in a different order.
 let catalogWrites=Promise.resolve();
-function commitCatalog(data){
- const task=catalogWrites.then(()=>writeCatalog(data));
+function commitCatalog(data,cursor=null){
+ const task=catalogWrites.then(()=>writeCatalog(data,cursor));
  catalogWrites=task.catch(()=>{});
  return task;
 }
-async function writeCatalog(data){
+async function writeCatalog(data,cursor){
  validate(data);
+ cursor=validateCursor(data,cursor);
  let fileSaved=null,sqlSaved=false,errors=[];
  // La copia nueva debe ser más reciente que SQLite anterior, aun si
  // una sincronización previa sólo consiguió escribir en SQLite.
@@ -99,14 +116,14 @@ async function writeCatalog(data){
   previousSqlSync=row?.meta_value||null;
  }catch(_){}
  // Guardamos primero una copia en Documentos; si SQLite falla la aplicación conserva el catálogo.
- try{fileSaved=await backup.saveSnapshot(data,previousSqlSync)}catch(err){errors.push("Archivos: "+err.message)}
+ try{fileSaved=await backup.saveSnapshot(data,previousSqlSync,cursor)}catch(err){errors.push("Archivos: "+err.message)}
  let syncedAt=fileSaved;
  if(!syncedAt){
   let previousFileSync=null;
   try{previousFileSync=(await backup.readSnapshot()).syncedAt}catch(_){}
   syncedAt=newerTimestamp(previousSqlSync,previousFileSync);
  }
- try{await saveSQLite(data,syncedAt);sqlSaved=true}catch(err){errors.push("SQLite: "+err.message)}
+ try{await saveSQLite(data,syncedAt,cursor);sqlSaved=true}catch(err){errors.push("SQLite: "+err.message)}
  if(!fileSaved&&!sqlSaved)throw new Error("No se pudo guardar el cancionero: "+errors.join(" / "));
  return syncedAt;
 }

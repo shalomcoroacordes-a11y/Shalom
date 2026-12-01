@@ -14,7 +14,7 @@
   const WIFI_PREF_KEY = "shalom-offline-auto-wifi-v1";
   const AUTO_INTERVAL_MS = 20 * 60 * 1000;
   const $ = (selector) => document.querySelector(selector);
-  const state = { snapshot: null, songs: [], activeId: "", shift: 0, capoChoice: "original", busy: false, limit: 80, lastAuto: 0, autoFailures: 0 };
+  const state = { snapshot: null, songs: [], activeId: "", shift: 0, capoChoice: "original", busy: false, limit: 80, lastAuto: 0, autoFailures: 0, summary:null };
 
   const normalize = (value) => String(value || "").toLocaleLowerCase("es")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -50,15 +50,21 @@
     }
   }
 
-  async function saveComplete(snapshot) {
+  async function saveComplete(snapshot, expected) {
     // Una sola escritura atómica: el último catálogo no desaparece ante una descarga parcial.
     const db = await openDB();
     try {
       await new Promise((resolve, reject) => {
         const transaction = db.transaction(STORE_NAME, "readwrite");
-        transaction.objectStore(STORE_NAME).put(snapshot, SNAPSHOT_KEY);
+        const store=transaction.objectStore(STORE_NAME);
+        const request=store.get(SNAPSHOT_KEY);
+        let conflict=false;
+        request.onsuccess=()=>{
+          if(JSON.stringify(request.result||null)!==JSON.stringify(expected)){conflict=true;transaction.abort();return;}
+          store.put(snapshot,SNAPSHOT_KEY);
+        };
         transaction.oncomplete = () => resolve();
-        transaction.onabort = () => reject(transaction.error || new Error("No hay espacio suficiente para guardar el catálogo."));
+        transaction.onabort = () => reject(conflict?new Error("Otra pestaña actualizó el cancionero. Vuelve a buscar novedades."):transaction.error || new Error("No hay espacio suficiente para guardar el catálogo."));
         transaction.onerror = () => reject(transaction.error || new Error("No se pudo guardar el catálogo."));
       });
     } finally {
@@ -90,15 +96,16 @@
     const snapshot = state.snapshot;
     const rows = snapshot?.data || {};
     $("#countSongs").textContent = (rows.songs || []).length.toLocaleString("es-MX");
-    $("#countArtists").textContent = (rows.artists || []).length.toLocaleString("es-MX");
-    $("#countCategories").textContent = (rows.categories || []).length.toLocaleString("es-MX");
+    $("#countNew").textContent=state.summary?.added??"—";
+    $("#countUpdated").textContent=state.summary?.updated??"—";
+    $("#syncMode").textContent=snapshot?.cursor?"Descarga incremental — Únicamente descarga las novedades.":"La primera sincronización requiere una copia completa.";
     const date = snapshot?.savedAt ? new Date(snapshot.savedAt) : null;
     $("#syncInfo").textContent = date && !Number.isNaN(date.valueOf())
       ? "Última actualización: " + date.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })
       : "Todavía no hay una copia local.";
-    $("#syncBadge").textContent = snapshot ? "Disponible offline" : "Sin descargar";
+    $("#syncBadge").textContent = state.summary?"Estás al día":snapshot ? "Disponible offline" : "Sin descargar";
     $("#syncBadge").classList.toggle("done", Boolean(snapshot));
-    $("#syncButton").textContent = snapshot ? "Actualizar cancionero" : "Descargar cancionero completo";
+    $("#syncButton").textContent = "Buscar actualizaciones";
   }
 
   async function fetchAll(table, idField = "id", optional = false) {
@@ -128,7 +135,35 @@
     }
   }
 
-  async function downloadCatalog({ manual = false } = {}) {
+  async function catalogRpc(name,args) {
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),30000);
+    try{
+      const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/"+name,{
+        method:"POST",mode:"cors",cache:"no-store",signal:controller.signal,
+        headers:{apikey:PUBLISHABLE_KEY,Accept:"application/json","Content-Type":"application/json"},
+        body:JSON.stringify(args)
+      });
+      if(!response.ok){
+        const body=await response.json().catch(()=>null);
+        const error=Error("No se pudo consultar "+name+" (HTTP "+response.status+").");
+        if(name==="shalom_catalog_status"&&response.status===404&&body?.code==="PGRST202")error.code="CATALOG_RPC_MISSING";
+        throw error;
+      }
+      return await response.json();
+    }finally{clearTimeout(timeout)}
+  }
+  async function fetchCatalog(keys,legacy=false){
+    const data={},tables=Object.keys(keys);
+    $("#syncProgress").max=tables.length;
+    for(const [index,table] of tables.entries()){
+      setMessage("Descargando "+(index+1)+" de "+tables.length+": "+table.replaceAll("_"," ")+"…");
+      data[table]=await fetchAll(table,keys[table],legacy&&table==="song_studio_arrangements");
+      $("#syncProgress").value=index+1;
+    }
+    return data;
+  }
+  async function downloadCatalog({ manual = false, forceFull = false } = {}) {
     if (state.busy) return;
     if (!navigator.onLine) {
       setMessage("No hay internet. Puedes usar el catálogo ya guardado.", true);
@@ -147,45 +182,68 @@
     }
     state.busy = true;
     $("#syncButton").disabled = true;
+    $("#fullSyncButton").disabled = true;
     $("#syncProgress").hidden = false;
     $("#syncProgress").value = 0;
-    setMessage("Preparando copia completa…");
+    setMessage("Buscando novedades…");
+    state.lastAuto=Date.now();
     try {
-      const data = {};
-      for (const [index, table] of TABLES.entries()) {
-        setMessage("Descargando " + (index + 1) + " de " + TABLES.length + ": " + table.replaceAll("_", " ") + "…");
-        data[table] = await fetchAll(table);
-        $("#syncProgress").value = index + 1;
+      const expected=await getSaved();
+      const previous=expected?.source==="ehpvsasyzlrlypjjpzuk"?expected:null;
+      const transport=window.ShalomCatalogSync,studio=window.ShalomStudioCatalog;
+      if(!transport||!studio)throw Error("Actualiza la página para cargar el nuevo sincronizador.");
+      let result;
+      try{
+        result=await transport.synchronize({
+          rpc:catalogRpc,fetchFull:fetchCatalog,
+          previous:previous?.cursor?{...previous.cursor,data:previous.data}:null,forceFull,
+          onProgress:event=>{if(event.phase==="delta"){setMessage("Descargando novedades · página "+event.page);$("#syncProgress").removeAttribute("value");}}
+        });
+      }catch(error){
+        if(error.code!=="CATALOG_RPC_MISSING"||previous?.cursor)throw error;
+        const keys={...Object.fromEntries(TABLES.map(table=>[table,"id"])),song_studio_arrangements:"song_id"};
+        result={mode:"legacy",snapshot:{data:await fetchCatalog(keys,true)}};
       }
-      setMessage("Descargando acompañamientos de guitarra publicados…");
-      const arrangements = await fetchAll("song_studio_arrangements", "song_id", true);
-      const bySong = new Map(arrangements.map(row => [row.song_id, row]));
-      data.songs = data.songs.map(song => { const row = bySong.get(song.id); const rest = {...song}; delete rest._studio; return row && song.updated_at && row.song_revision === song.updated_at && row.arrangement?.v === 1 ? {...rest,_studio:row.arrangement} : rest; });
+      if(result.mode==="unchanged"){
+        state.autoFailures=0;
+        state.snapshot=previous;
+        state.summary=transport.songSummary(previous.data.songs,previous.data.songs);
+        prepareData();savedSummary();renderFilters();renderList();
+        if(state.activeId){if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false);else backToList();}
+        setMessage("Estás al día. No hay novedades.");
+        return;
+      }
+      const data={...result.snapshot.data};
+      data.songs=studio.attachArrangements(data.songs,data.song_studio_arrangements);
       const snapshot = {
         version: 1,
         savedAt: new Date().toISOString(),
         source: "ehpvsasyzlrlypjjpzuk",
-        data
+        data,
+        ...(result.mode==="legacy"?{}:{cursor:{epoch:result.snapshot.epoch,revision:result.snapshot.revision}})
       };
-      await saveComplete(snapshot);
+      await saveComplete(snapshot,expected);
       state.autoFailures = 0;
       state.snapshot = snapshot;
+      state.summary=result.mode==="legacy"?null:transport.songSummary(previous?.data.songs,data.songs);
       prepareData();
       savedSummary();
       renderFilters();
       renderList();
-      if (state.activeId) showSong(state.activeId, false);
-      setMessage("Copia completa guardada. Ya puedes desactivar internet y consultar tus cantos.");
+      if (state.activeId) {if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false);else backToList();}
+      setMessage(result.mode==="delta"?"Novedades guardadas. Tus cantos siguen disponibles sin internet.":"Copia completa guardada. Ya puedes desactivar internet y consultar tus cantos.");
       if (manual && navigator.storage && typeof navigator.storage.persist === "function") {
         try { await navigator.storage.persist(); } catch (_) { /* No todos los navegadores permiten persistencia. */ }
       }
     } catch (error) {
+      state.summary=null;
       if (!manual) state.autoFailures = Math.min(state.autoFailures + 1, 5);
       setMessage("No se completó la actualización: " + (error?.message || "error desconocido") +
         ". La copia anterior se conserva.", true);
     } finally {
       state.busy = false;
       $("#syncButton").disabled = false;
+      $("#fullSyncButton").disabled = false;
       $("#syncProgress").hidden = true;
       savedSummary();
     }
@@ -498,6 +556,7 @@
       tryAuto(true);
     });
     $("#syncButton").addEventListener("click", () => downloadCatalog({manual:true}));
+    $("#fullSyncButton").addEventListener("click",()=>{if(!state.busy&&window.confirm("¿Descargar todo el catálogo? La copia anterior se conserva hasta que termine."))downloadCatalog({manual:true,forceFull:true});});
     $("#backButton").addEventListener("click", backToList);
     $("#transposeDown").addEventListener("click", () => { state.shift = Math.max(-11, state.shift - 1); const song = state.songs.find((item) => item.id === state.activeId); if (song) renderLyrics(song); });
     $("#transposeUp").addEventListener("click", () => { state.shift = Math.min(11, state.shift + 1); const song = state.songs.find((item) => item.id === state.activeId); if (song) renderLyrics(song); });

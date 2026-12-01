@@ -19,7 +19,10 @@
   <script src="studio-core.js?v=2" defer></script><script src="studio-codec.js?v=1" defer></script><script src="studio-reader-cues.js?v=4" defer></script><script src="song-reader-cues-web.js?v=1" defer></script><script src="studio-entry.js?v=3" defer></script>
   <script src="mobile/src/section-reader-core.js?v=1" defer></script>
   <script src="section-reader-web.js?v=2" defer></script>
-  <script src="offline.js?v=5" defer></script>
+  <script src="mobile/src/catalog-delta-core.js?v=1" defer></script>
+  <script src="mobile/src/catalog-incremental-sync.js?v=2" defer></script>
+  <script src="mobile/src/studio-catalog.js?v=1" defer></script>
+  <script src="offline.js?v=7" defer></script>
 </head>
 <body>
   <header class="app-header">
@@ -34,18 +37,20 @@
     </section>
     <section class="sync-card" aria-labelledby="syncHeading">
       <div class="sync-heading">
-        <div><h2 id="syncHeading">Mi cancionero descargado</h2><p id="syncInfo">Todavía no hay una copia local.</p></div>
+        <div><h2 id="syncHeading">Sincronización</h2><p id="syncInfo">Todavía no hay una copia local.</p></div>
         <span class="sync-badge" id="syncBadge">Sin descargar</span>
       </div>
       <div class="sync-numbers" aria-live="polite">
-        <div><strong id="countSongs">0</strong><span>Cantos</span></div>
-        <div><strong id="countArtists">0</strong><span>Artistas</span></div>
-        <div><strong id="countCategories">0</strong><span>Categorías</span></div>
+        <div><strong id="countNew">—</strong><span>Nuevos</span></div>
+        <div><strong id="countUpdated">—</strong><span>Actualizados</span></div>
+        <div><strong id="countSongs">0</strong><span>Disponibles</span></div>
       </div>
       <label class="wifi-choice"><input type="checkbox" id="wifiOnly" checked><span>Actualizar automáticamente solo si se detecta Wi-Fi. <small>En iPhone quizá necesites usar el botón de actualización.</small></span></label>
-      <button class="primary-btn" id="syncButton" type="button">Descargar cancionero completo</button>
+      <p class="status" id="syncMode">La primera sincronización requiere una copia completa.</p>
+      <button class="primary-btn" id="syncButton" type="button">Buscar actualizaciones</button>
+      <button class="small-btn" id="fullSyncButton" type="button">Descargar catálogo completo</button>
       <p class="status" id="syncStatus" role="status" aria-live="polite">La primera descarga requiere conexión a internet.</p>
-      <progress id="syncProgress" max="9" value="0" hidden aria-label="Progreso de descarga"></progress>
+      <progress id="syncProgress" max="12" value="0" hidden aria-label="Progreso de descarga"></progress>
     </section>
     <section class="browse" aria-labelledby="browseTitle" id="browseSection">
       <div class="section-heading"><h2 id="browseTitle">Buscar en mis cantos</h2><span id="resultCount">0 resultados</span></div>

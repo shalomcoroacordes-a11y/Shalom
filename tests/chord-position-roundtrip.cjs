@@ -28,7 +28,7 @@ async function run(){
   async listDrafts(){return queued?[queued]:[];},async isCurrentDraft(){return true;},
   async completeDraft(){queued=null;return true;},
   async transitionDraft(owner,draft,status,error){queued={...draft,status,error};return true;},
-  async cacheCatalog(owner,data){adminCache=data;},async readCatalog(){return adminCache;},async cachedList(){return adminCache.songs;}
+  async readManifest(){return null;},async cacheCatalog(owner,data){adminCache=data;},async readCatalog(){return adminCache;},async cachedList(){return adminCache.songs;}
  };
  const auth={requireFresh:async()=>({user_id:"owner",access_token:"fake"})};
  const response=(value,status=200)=>({ok:status<400,status,text:async()=>JSON.stringify(value),json:async()=>JSON.parse(JSON.stringify(value))});
@@ -38,6 +38,7 @@ async function run(){
   "./chords":admin,"./studio-position-publication":protection,"./studio-codec":codec
  }).createApi(async(url,options)=>{
   if(url.endsWith("/admin_my_access"))return response({authorized:true});
+  if(url.endsWith("/shalom_admin_catalog_manifest"))return response({code:"PGRST202"},404);
   if(url.includes("/songs?"))return response([server]);
   if(url.includes("/song_studio_arrangements?"))return response([]);
   if(url.endsWith("/admin_publish_song_with_studio_positions")){
@@ -51,7 +52,7 @@ async function run(){
   }
   throw Error("Unexpected unprotected request "+url);
  },auth);
- const sync=load("admin-mobile/src/sync.js",{"./config":{TABLES:["songs"]},"./store":store}).createSync(api,auth,async()=>true);
+ const sync=load("admin-mobile/src/sync.js",{"./config":{TABLES:["songs"]},"./store":store,"./admin-catalog-plan":require("../admin-mobile/src/admin-catalog-plan")}).createSync(api,auth,async()=>true);
  const editor=createEditorController({store,createId:()=>original.id,apply:state=>{view={...view,...state};},alert:(...args)=>{throw Error(args.join(":"));},onSaved:async()=>{},onBusy:()=>{},notice:()=>{}});
  editor.begin({owner:"owner",table:"songs",record:original,lists:{},origin:"Cantos"});
  editor.update("lyrics",edited);
@@ -68,9 +69,10 @@ async function run(){
  const publicSync=load("mobile/src/sync.js",{
   "@react-native-community/netinfo":{default:{fetch:async()=>({isConnected:true,isInternetReachable:true,type:"wifi"})}},
   "./config":{SUPABASE_URL:"https://example.invalid",PUBLISHABLE_KEY:"public",TABLES:["songs"]},
-  "./database":{commitCatalog:async data=>{downloaded=data;return nextRevision;}},
+  "./database":{getCatalog:async()=>({data:{songs:[]},cursor:null}),commitCatalog:async data=>{downloaded=data;return nextRevision;}},
+  "./catalog-incremental-sync":require("../mobile/src/catalog-incremental-sync"),
   "./studio-catalog":{attachArrangements}
- },{fetch:async url=>url.includes("/song_studio_arrangements?")?response([]):response([server]),AbortController,setTimeout,clearTimeout});
+ },{fetch:async url=>url.includes("/rpc/shalom_catalog_status")?response({code:"PGRST202"},404):url.includes("/song_studio_arrangements?")?response([]):response([server]),AbortController,setTimeout,clearTimeout});
  await publicSync.syncAll({manual:true});
  const publicSong=buildCatalog(downloaded).songs[0];
  assert.equal(publicSong.lyrics,edited);assert.equal(publicSong.updated_at,nextRevision);

@@ -1,6 +1,6 @@
 "use strict";
 const {TABLES}=require("./config");
-const {listDrafts,isCurrentDraft,completeDraft,transitionDraft,cacheCatalog,readCatalog,cachedList}=require("./store");
+const {listDrafts,isCurrentDraft,completeDraft,transitionDraft,cacheCatalog,readCatalog,cachedList,readManifest,cacheVerifiedCatalog}=require("./store");
 function createSync(api,auth,network){
  let executing=false,pulling=null;
  async function push(owner){
@@ -37,6 +37,33 @@ function createSync(api,auth,network){
   const online=await network();if(!online)return{offline:true};
   const s=await auth.requireFresh();if(s.user_id!==owner)throw Error("Usuario distinto");
   const access=await api.myAccess(owner);if(!access?.authorized)throw Error("Sin permisos de administración");
+  if(typeof api.catalogManifest==="function"){
+   const previous=await readManifest(owner);
+   let missing=false;
+   let result;
+   const assertAccess=async expected=>{
+    const current=await auth.requireFresh();
+    if(current.user_id!==expected)throw Error("La sesión cambió durante la descarga");
+    const access=await api.myAccess(expected);
+    if(!access?.authorized)throw Error("Permisos revocados durante la descarga");
+   };
+   try{
+    result=await require("./admin-catalog-plan").prepare({
+     owner,types:TABLES,previous,
+     readManifest:async expected=>{
+      try{return await api.catalogManifest(expected)}
+      catch(error){if(error.status===404&&error.code==="PGRST202")missing=true;throw error;}
+     },
+     fetchTable:(type,expected)=>api.list(type,expected),
+     readSaved:(type,expected)=>cachedList(expected,type),assertAccess
+    });
+   }catch(error){if(!missing||previous)throw error;}
+   if(result){
+    await assertAccess(owner);
+    await cacheVerifiedCatalog(owner,result.data,TABLES,result.manifest,previous);
+    return{counts:Object.fromEntries(TABLES.map(type=>[type,result.data[type].length])),downloaded:result.download};
+   }
+  }
   const counts={},data={};
   for(const type of TABLES){
    const current=await auth.requireFresh();
