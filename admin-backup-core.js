@@ -44,6 +44,33 @@
     }
     return { current, stale };
   }
+  function planMusicalRelationRestore(catalog, typed) {
+    const songs = new Set((catalog.songs || []).map(row => String(row.id)));
+    const ids = new Set(), pairs = new Set();
+    return (catalog.song_versions || []).map(row => {
+      const kind = Object.hasOwn(row, "relation_kind") ? row.relation_kind : "version";
+      const parent = String(row.parent_song_id || ""), child = String(row.version_song_id || "");
+      const pair = JSON.stringify([parent, child]);
+      if (!row.id || ids.has(row.id) || pairs.has(pair) || !parent || !child || parent === child ||
+          !songs.has(parent) || !songs.has(child) || !["version", "related", "contains_fragment"].includes(kind)) {
+        throw new Error("El respaldo contiene una relación musical inválida, repetida o sin su canto.");
+      }
+      ids.add(row.id); pairs.add(pair);
+      if (!typed && kind !== "version") throw new Error("El servidor no admite todos los tipos de relación musical del respaldo.");
+      const prepared = { ...row };
+      if (typed) prepared.relation_kind = kind;
+      else delete prepared.relation_kind;
+      return prepared;
+    });
+  }
+
+  async function prepareMusicalRelationRestore(db, catalog) {
+    if (!(catalog.song_versions || []).length) return [];
+    const result = await db.from("song_versions").select("relation_kind").limit(1);
+    if (result.error && !["42703", "PGRST204"].includes(result.error.code)) throw new Error("No se pudo comprobar la compatibilidad de las relaciones musicales: " + result.error.message);
+    return planMusicalRelationRestore(catalog, !result.error);
+  }
+
   function bindStudioRevisions(plan, revisions) {
     return plan.current.map((row) => {
       const actual = revisions.get(row.song_id);
@@ -115,5 +142,5 @@
     URL.revokeObjectURL(url);
   }
 
-  window.ShalomAdminBackupCore = Object.freeze({ TABLES, FORMAT, VERSION, conflictKey, planStudioRestore, bindStudioRevisions, cleanRow, missingRelations, selectAll, downloadJson, filenameDate });
+  window.ShalomAdminBackupCore = Object.freeze({ TABLES, FORMAT, VERSION, conflictKey, planStudioRestore, planMusicalRelationRestore, prepareMusicalRelationRestore, bindStudioRevisions, cleanRow, missingRelations, selectAll, downloadJson, filenameDate });
 })();

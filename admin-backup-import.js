@@ -3,7 +3,7 @@
   window.__jhdAdminBackupImport = true;
 
   const db = window.supabaseClient || window.AdminPro;
-  const { TABLES, FORMAT, VERSION, conflictKey, planStudioRestore, bindStudioRevisions, cleanRow: sanitizeRow, selectAll: readAll, downloadJson, filenameDate } = window.ShalomAdminBackupCore;
+  const { TABLES, FORMAT, VERSION, conflictKey, planStudioRestore, planMusicalRelationRestore, prepareMusicalRelationRestore, bindStudioRevisions, cleanRow: sanitizeRow, selectAll: readAll, downloadJson, filenameDate } = window.ShalomAdminBackupCore;
   const BATCH_SIZE = 200;
   const LABELS = {
     artists: "artistas",
@@ -84,6 +84,7 @@
     });
 
     if (!total) throw new Error("El respaldo está vacío.");
+    if (version === VERSION) planMusicalRelationRestore(payload.catalog, true);
     const studioPlan = version === VERSION ? planStudioRestore(payload.catalog) : { current: [], stale: 0 };
     return { counts, total, studioPlan };
   }
@@ -212,12 +213,14 @@
     try {
       setStatus("Creando respaldo de seguridad del catálogo actual…");
       await createSafetyBackup();
+      // Check all relation types before the first catalog write.
+      const relationRows = await prepareMusicalRelationRestore(db, payload.catalog);
 
       let restored = 0;
       const revisions = studioPlan.current.length ? new Map() : null;
       restorationStarted = true;
       for (const table of TABLES) {
-        const rows = table === "song_studio_arrangements" ? bindStudioRevisions(studioPlan, revisions) : getRows(payload.catalog, table);
+        const rows = table === "song_studio_arrangements" ? bindStudioRevisions(studioPlan, revisions) : table === "song_versions" ? relationRows : getRows(payload.catalog, table);
         if (!rows.length) continue;
         setStatus(`Restaurando ${LABELS[table] || table} (${rows.length})…`);
         restored += await restoreTable(table, rows, revisions);
