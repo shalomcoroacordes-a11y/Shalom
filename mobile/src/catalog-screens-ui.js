@@ -73,7 +73,7 @@ function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFil
     !copy?.syncedAt?h(Btn,{text:"Descargar cancionero",onPress:manualSync,disabled:busy}):null));
  }
 
-function VersionFamilyScreen({S,label,icons={},songId,ids,model,likedSet,selectSong,toggleLike,setActionSongId,SectionEmpty}){
+function VersionFamilyScreen({S,label,icons={},songId,ids,model,likedSet,selectSong,toggleLike,setActionSongId,SectionEmpty,Btn,onAddFamily}){
  const allowed=new Set((ids||[]).map(String));
  const options=model.versionsForSong(songId).filter(item=>!allowed.size||allowed.has(String(item.song.id)));
  const representative=options[0]?.song||model.songs.find(song=>String(song.id)===String(songId));
@@ -82,7 +82,8 @@ function VersionFamilyScreen({S,label,icons={},songId,ids,model,likedSet,selectS
   representative?h(View,{style:{alignItems:"center",gap:9,paddingVertical:20}},
    h(InitialCover,{title:representative.title,size:85}),
    h(Text,{style:S.cantosPageTitle},representative.title),
-   label(visible.length+" "+(visible.length===1?"versión musical":"versiones musicales"),S.librarySubtitle)):null,
+   label(visible.length+" "+(visible.length===1?"versión musical":"versiones musicales"),S.librarySubtitle),
+   onAddFamily&&Btn?h(Btn,{text:"Agregar a colección",secondary:true,onPress:()=>onAddFamily(representative)}):null):null,
   h(View,{style:S.libraryList},
    ...visible.map(({song,label:versionName})=>h(LibrarySongRow,{key:String(song.id),icons,song,versionName,
     artistName:names(song._artists),tone:song.tone,capoText:Number(song.capo_position)>0?"Capo "+song.capo_position:"Sin capo",

@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const {emptyStore,newCollection,newEntry,newPart,parseStore,exportCode,importCode}=require("../src/personal-collections");
-const {addToPersonal,entriesOf}=require("../src/song-actions-core");
+const {addToPersonal,entriesOf,resolveAddChoice}=require("../src/song-actions-core");
 const {buildPrintableSong,readerShiftForPrint}=require("../src/song-print");
 const store=emptyStore();
 const first=addToPersonal(store,"song-1","repertorio",{title:"Domingo"});
@@ -30,6 +30,16 @@ assert.throws(()=>addToPersonal(fourth.store,"song-3","misa",
 assert.throws(()=>addToPersonal(fourth.store,"song-4","repertorio",
  {folderId:"missing",title:"A"}),/ya no existe/);
 assert.throws(()=>addToPersonal(fourth.store,"","popurri",{title:"V"}),/identificador/);
+const source={id:"song-3",lyrics:"[Verso]\nC\nUno"},alt={id:"song-4",lyrics:"[Coro]\nD\nDos\n[Final]\nG\nTres"};
+const selected=resolveAddChoice(source,[{song:alt}],"popurri",{songId:"song-4",sectionIndex:0,sectionTitle:"Coro",folderId:fourth.folder.id,entryId:fourth.entry.id});
+const added=addToPersonal(fourth.store,selected.songId,"popurri",selected);
+assert.deepEqual(added.entry.parts.map(p=>[p.songId,p.sectionIndex]),[["song-3",null],["song-4",0]]);
+const another=resolveAddChoice(source,[{song:alt}],"popurri",{...selected,sectionIndex:1,sectionTitle:"Final"});
+const both=addToPersonal(added.store,another.songId,"popurri",another);
+assert.deepEqual(importCode(exportCode(both.entry)).parts.map(p=>[p.songId,p.sectionIndex]),[["song-3",null],["song-4",0],["song-4",1]]);
+assert.equal(addToPersonal(both.store,selected.songId,"popurri",selected).already,true);
+assert.throws(()=>resolveAddChoice(source,[{song:alt}],"popurri",{songId:"unrelated"}),/no está disponible/);
+assert.throws(()=>resolveAddChoice(source,[{song:alt}],"popurri",{...selected,sectionTitle:"Wrong"}),/letra cambió/);
 const restored=parseStore(JSON.stringify(fourth.store));
 assert.equal(restored.collections[0].entries.length,3,"Migración compatible con las misas y popurrís anteriores");
 assert.equal(importCode(exportCode(second.entry)).kind,"repertorio","Código SHALOM compartible con la nueva versión");

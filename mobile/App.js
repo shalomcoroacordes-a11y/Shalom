@@ -33,7 +33,7 @@ const ProfileOptionsMenu=require("./src/profile-options-menu");
 const {exportPersonalBackup,pickPersonalBackup,stageRestoredPhotos}=require("./src/personal-backup-io");
 const {createPersonalBackupController}=require("./src/personal-backup-controller");
 const {createPersonalEditController}=require("./src/personal-edit-controller");
-const {addToPersonal}=require("./src/song-actions-core");
+const {addToPersonal,resolveAddChoice}=require("./src/song-actions-core");
 const {copyOfficial}=require("./src/personal-workflows");
 const {updateOccurrenceCues}=require("./src/personal-store");
 const {buildPrintableSong}=require("./src/song-print");
@@ -463,9 +463,10 @@ function AppScreen() {
  const {shareSong,printSong,checkSongOffline,openSongVideo}=createSongReaderActions({
   Share,Print,Alert,openWeb,manualSync,copy,model,network,transpose,capo,showReaderCues
  });
- function addSongLocally(song,kind,choice){
-  const result=addToPersonal(personal,String(song.id),kind,choice);
-  if(result.added)savePersonal(result.store,{notice:"Agregado a tu "+({misa:"misa",popurri:"popurrí",repertorio:"repertorio"}[kind]||"colección")+" personal"});
+ async function addSongLocally(song,kind,choice){
+  const checked=resolveAddChoice(song,model.versionsForSong(song.id),kind,choice);
+  const result=addToPersonal(personalRef.current,checked.songId,kind,checked);
+  if(result.added)await savePersonal(result.store,{notice:"Agregado a tu "+({misa:"misa",popurri:"popurrí",repertorio:"repertorio"}[kind]||"colección")+" personal"});
   return result;
  }
  function renderSongDetail(song){return h(SongReader,{key:String(song.id),song,versionOptions:model.versionsForSong(song.id),relatedOptions:model.relatedForSong(song.id),onOpenRelated:selectSong,onSelectVersion:next=>{setDetail({...detail,id:next.id});rememberRead({type:"song",id:next.id});setTranspose(0);setCapo("none");setCapoExpanded(false);},S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues,setShowReaderCues,immersiveActive,onToggleFullscreen:toggleFullscreen,notationMode,renderNotationControl});}
@@ -482,7 +483,7 @@ function AppScreen() {
  const page=detail?.type==="repertoire"&&focusedRepertoire?renderRepertoireDetail(focusedRepertoire)
   :detail?.type==="medley"&&focusedMedley?renderMedleyDetail(focusedMedley)
    :detail?.type==="song"&&active?renderSongDetail(active)
-  :detail?.type==="versions"?h(VersionFamilyScreen,{S,label,icons:HOME_IMAGES,songId:detail.id,ids:detail.ids,model,likedSet,selectSong,toggleLike,setActionSongId,SectionEmpty})
+  :detail?.type==="versions"?h(VersionFamilyScreen,{S,label,icons:HOME_IMAGES,songId:detail.id,ids:detail.ids,model,likedSet,selectSong,toggleLike,setActionSongId,SectionEmpty,Btn,onAddFamily:song=>{setActionContext({initialAdd:true});setActionId(String(song.id));}})
   :detail?.type==="artist"&&focusedArtist?renderArtistDetail(focusedArtist)
   :detail?.type==="album"&&focusedAlbum?renderAlbumDetail(focusedAlbum)
   :tab==="Canciones"?renderSongs():tab==="Popurrís"?renderMedleys():tab==="Artistas"?renderArtists()
@@ -572,7 +573,7 @@ function AppScreen() {
        adjustsFontSizeToFit:true,minimumFontScale:.78,allowFontScaling:false},name));})) : null,
   actionSong?h(SongActionsSheet,{icons:HOME_IMAGES,key:String(actionSong.id),song:actionSong,
    liked:hasFavorite(likedIds,actionSong.id),offline:Boolean(copy?.syncedAt),
-   store:personal,onDismiss:()=>setActionSongId(null),context:actionContext,onSaveCues:actionContext?.personalTarget?value=>{const next=updateOccurrenceCues(personalRef.current,actionContext.personalTarget,actionSong,actionContext.lyrics,actionContext.override,value);savePersonal(next,{notice:"Indicaciones actualizadas solo en esta colección"});}:null,onOpenOriginal:actionContext?()=>selectSong(actionSong):null,
+   store:personal,versionOptions:model.versionsForSong(actionSong.id),initialAdd:!!actionContext?.initialAdd,onDismiss:()=>setActionSongId(null),context:actionContext?.initialAdd?null:actionContext,onSaveCues:actionContext?.personalTarget?value=>{const next=updateOccurrenceCues(personalRef.current,actionContext.personalTarget,actionSong,actionContext.lyrics,actionContext.override,value);savePersonal(next,{notice:"Indicaciones actualizadas solo en esta colección"});}:null,onOpenOriginal:actionContext?()=>selectSong(actionSong):null,
    onLike:()=>toggleLike(actionSong.id),onShare:()=>shareSong(actionSong),
    onOpenLink:url=>openWeb(url),
    onOpenSongPage:()=>openWeb(songPermalink(actionSong)),

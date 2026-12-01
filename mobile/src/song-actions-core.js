@@ -1,6 +1,6 @@
 // Composiciones del dispositivo, sin cambios en el catálogo oficial de Supabase.
 // Un repertorio personal es una lista de cantos locales (no un repertorio publicado).
-const {newCollection,newEntry,newPart,LIMIT_PARTS}=require("./personal-collections");
+const {newCollection,newEntry,newPart,LIMIT_PARTS,songSections}=require("./personal-collections");
 const KINDS=["repertorio","misa","popurri"];
 const NAMES={repertorio:"repertorio",misa:"misa",popurri:"popurrí"};
 function entriesOf(store,kind){
@@ -10,6 +10,19 @@ function entriesOf(store,kind){
    folderId:folder.id,folderName:folder.name,entryId:entry.id,title:entry.title,
    count:entry.parts?.length||0,exists:true
   })));
+}
+function resolveAddChoice(song,versions,kind,choice={}){
+ const id=String(choice.songId??song.id);
+ const selected=id===String(song.id)?song:(versions||[]).find(x=>String(x.song.id)===id)?.song;
+ if(!selected)throw Error("La versión ya no está disponible.");
+ const index=choice.sectionIndex??null;
+ if(index!==null){
+  if(kind!=="popurri"||!Number.isInteger(index))throw Error("Fragmento inválido.");
+  const section=songSections(selected.lyrics)[index];
+  if(!section||section.title!==choice.sectionTitle)throw Error("La letra cambió. Selecciona de nuevo el fragmento.");
+  return {...choice,songId:id,sectionIndex:index,sectionTitle:section.title};
+ }
+ return {...choice,songId:id,sectionIndex:null,sectionTitle:""};
 }
 function addToPersonal(store,songId,kind,choice={}){
  if(!store||!Array.isArray(store.collections)||store.version!==1)throw new Error("Almacenamiento local incorrecto.");
@@ -37,9 +50,11 @@ function addToPersonal(store,songId,kind,choice={}){
   target=newEntry(kind,title);
   targetFolder.entries.push(target);
  }
- if(target.parts.some(p=>p.songId===id && p.sectionIndex===null))return {store,added:false,already:true,entry:target,folder:targetFolder};
+ const sectionIndex=choice.sectionIndex??null,sectionTitle=sectionIndex===null?"":String(choice.sectionTitle||"");
+ if(sectionIndex!==null&&(kind!=="popurri"||!Number.isInteger(sectionIndex)||sectionIndex<0||sectionIndex>250||!sectionTitle))throw Error("Fragmento inválido.");
+ if(target.parts.some(p=>p.songId===id && p.sectionIndex===sectionIndex&&p.fragmentLyrics==null))return {store,added:false,already:true,entry:target,folder:targetFolder};
  if(target.parts.length>=LIMIT_PARTS)throw new Error("Esta composición admite hasta "+LIMIT_PARTS+" fragmentos.");
- target.parts.push(newPart(id));
+ target.parts.push({...newPart(id),sectionIndex,sectionTitle});
  return {store:{...store,collections},added:true,already:false,entry:target,folder:targetFolder};
 }
-module.exports={KINDS,NAMES,entriesOf,addToPersonal};
+module.exports={KINDS,NAMES,entriesOf,addToPersonal,resolveAddChoice};

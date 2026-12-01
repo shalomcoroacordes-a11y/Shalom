@@ -6,23 +6,33 @@ const {Modal,View,Text,TextInput,Pressable,ScrollView,StyleSheet,Image,KeyboardA
 const {InitialCover}=require("./visual-ui");
 const {useReducedMotion,MotionPressable}=require("./motion-ui");
 const {entriesOf,NAMES}=require("./song-actions-core");
+const {songSections}=require("./personal-collections");
 const CollectionCueEditor=require("./collection-cue-editor");
 const h=React.createElement;
 const T={bg:palette.bg,panel:palette.panel,surface:palette.panel,line:palette.border,text:palette.text,muted:palette.muted,green:palette.green};
-function SongActionsSheet({icons={},song,liked=false,offline=false,store,onDismiss,context,onSaveCues,onOpenOriginal,onLike,onShare,onPrint,onDownload,onAdd,onFullScreen,onResetTone,onOpenLink,onOpenSongPage,onVideo,onStudio}){
+function SongActionsSheet({icons={},song,liked=false,offline=false,store,onDismiss,context,onSaveCues,onOpenOriginal,onLike,onShare,onPrint,onDownload,onAdd,onFullScreen,onResetTone,onOpenLink,onOpenSongPage,onVideo,onStudio,versionOptions=[],initialAdd=false}){
  const reduced=useReducedMotion();
- const [phase,setPhase]=useState("menu");
- const [kind,setKind]=useState(null);
+ const [phase,setPhase]=useState(initialAdd?"add":"menu");
+ const [versionId,setVersionId]=useState(String(song?.id||""));
+ const [destination,setDestination]=useState("misa");
+ const [sectionIndex,setSectionIndex]=useState(null);
+ const [kind,setKind]=useState(initialAdd?"misa":null);
  const [name,setName]=useState("");
  const [folderId,setFolderId]=useState("");
  const [busy,setBusy]=useState(false);
  if(!song)return null;
+ const options=versionOptions.some(x=>String(x.song.id)===String(song.id))?versionOptions:[{song,label:""},...versionOptions];
+ const selected=options.find(x=>String(x.song.id)===versionId)?.song||song;
+ const sections=songSections(selected.lyrics);
+ const section=sectionIndex===null?null:sections[sectionIndex];
  const lbl=(value,style)=>h(Text,{style},String(value??""));
  const close=()=>{if(busy)return;onDismiss()};
  const back=()=>{
   if(busy)return;
   if(phase==="create"){setPhase("targets");return}
-  if(phase==="targets"||phase==="reading"||phase==="links"||phase==="cues"){setPhase("menu");return}
+  if(phase==="targets"){setPhase("add");return}
+  if(phase==="add"){if(initialAdd)close();else setPhase("menu");return}
+  if(phase==="reading"||phase==="links"||phase==="cues"){setPhase("menu");return}
   close();
  };
  const button=(icon,title,action,subtitle=null,disabled=false,keyValue=title)=>
@@ -31,7 +41,7 @@ function SongActionsSheet({icons={},song,liked=false,offline=false,store,onDismi
    h(Image,{source:icons[icon],resizeMode:"contain",style:{width:24,height:24,tintColor:icon==="heart-filled"?T.green:T.text}}),
    h(View,{style:{flex:1}},lbl(title,S.actionTitle),
     subtitle?lbl(subtitle,S.actionSub):null),lbl("›",S.chevron));
- const go=next=>{setKind(next);setPhase("targets");setName("");setFolderId(store.collections[0]?.id||"")};
+ const go=next=>{setDestination(next);setKind(next==="ensayo"?"repertorio":next);setVersionId(String(song.id));setSectionIndex(null);setPhase("add");setName("");setFolderId(store.collections[0]?.id||"")};
  async function run(fn,closeFirst=false){
   if(busy)return;
   setBusy(true);
@@ -44,7 +54,7 @@ function SongActionsSheet({icons={},song,liked=false,offline=false,store,onDismi
   if(busy)return;
   setBusy(true);
   try {
-   const outcome=await onAdd(kind,choice);
+   const outcome=await onAdd(kind,{...choice,songId:String(selected.id),sectionIndex:kind==="popurri"?sectionIndex:null,sectionTitle:kind==="popurri"&&section?section.title:""});
    onDismiss();
    if(outcome?.already)Alert.alert("Ya está agregado","Este canto ya figura en esa composición.");
   }catch(e){Alert.alert("No se pudo agregar",e.message||"Revisa tu colección.");}
@@ -90,6 +100,7 @@ function SongActionsSheet({icons={},song,liked=false,offline=false,store,onDismi
       ()=>run(onLike)),
      button("repertoires","Agregar a repertorio",()=>go("repertorio"),"Repertorio personal · en este teléfono"),
      button("mass","Agregar a misa",()=>go("misa"),"Elige una misa personal"),
+     button("repertoires","Agregar a ensayo",()=>go("ensayo"),"Repertorio personal de ensayo"),
      button("song","Agregar a popurrí",()=>go("popurri"),"Combina este canto con otros"),
      h(View,{style:S.rule}),
      song._studio&&song._studio.k!=="lyrics"&&onStudio?button("song","Practicar con guitarra",()=>run(onStudio,true),"Rasgueos y acompañamiento sin conexión"):null,
@@ -119,9 +130,29 @@ function SongActionsSheet({icons={},song,liked=false,offline=false,store,onDismi
      !links.length?lbl("Este canto aún no tiene tutoriales registrados.",S.hint):null,
      h(Pressable,{onPress:back,style:S.createButton,accessibilityRole:"button"},
       lbl("← Volver a las opciones",S.createLabel))
+    ):phase==="add"?h(ScrollView,{keyboardShouldPersistTaps:"handled",contentContainerStyle:S.menu},
+     lbl("Agregar canto",S.sectionTitle),
+     options.length>1?lbl("Selecciona la versión musical",S.hint):null,
+     ...options.map(option=>{
+      const item=option.song,chosen=String(item.id)===String(selected.id),position=Number(item.capo_position||0);
+      return h(Pressable,{key:String(item.id),style:[S.folderRow,{paddingVertical:8}],accessibilityRole:"radio",accessibilityState:{checked:chosen},onPress:()=>{setVersionId(String(item.id));setSectionIndex(null);}},
+       lbl(chosen?"◉":"○",S.folderCircle),h(View,{style:{flex:1}},lbl(item.title,S.actionTitle),
+        lbl([option.label,(item._artists||[]).map(a=>a.name).filter(Boolean).join(" · "),position>0?"Capo "+position:"Sin capo"].filter(Boolean).join(" · "),S.actionSub)),
+       lbl(item.tone||"",S.folderLabel));
+     }),
+     h(View,{style:S.rule}),lbl("Agregar a",S.sectionTitle),
+     ...[["misa","Misa"],["ensayo","Ensayo"],["repertorio","Repertorio"],["popurri","Popurrí"]].map(([value,title])=>
+      h(Pressable,{key:value,style:S.folderRow,accessibilityRole:"radio",accessibilityState:{checked:destination===value},onPress:()=>{setDestination(value);setKind(value==="ensayo"?"repertorio":value);setSectionIndex(null);}},
+       lbl(destination===value?"◉":"○",S.folderCircle),lbl(title,S.folderLabel))),
+     destination==="popurri"?h(View,{style:S.folderArea},
+      lbl("Fragmento que deseas utilizar",S.sectionTitle),
+      ...[{index:null,title:"Canto completo"},...sections].map(item=>h(Pressable,{key:String(item.index),style:S.folderRow,accessibilityRole:"radio",accessibilityState:{checked:sectionIndex===item.index},onPress:()=>setSectionIndex(item.index)},
+       lbl(sectionIndex===item.index?"◉":"○",S.folderCircle),lbl(item.title,S.folderLabel)))):null,
+     h(Pressable,{style:S.createButton,accessibilityRole:"button",onPress:()=>{setFolderId(store.collections[0]?.id||"");setPhase("targets")}},lbl("Elegir "+(destination==="ensayo"?"ensayo":NAMES[kind]),S.createLabel))
     ):phase==="targets"?h(ScrollView,{keyboardShouldPersistTaps:"handled",showsVerticalScrollIndicator:false,
       contentContainerStyle:S.menu},
-     lbl("Agregar a "+NAMES[kind],S.sectionTitle),
+     lbl("Agregar a "+(destination==="ensayo"?"ensayo":NAMES[kind]),S.sectionTitle),
+     lbl([selected.title,section?.title||"Canto completo"].join(" · "),S.hint),
      lbl("Elige una composición guardada o crea una nueva. No se modifica Supabase.",S.hint),
      ...targets.map(item=>button("song",item.title,
       ()=>save({folderId:item.folderId,entryId:item.entryId}),
@@ -130,7 +161,7 @@ function SongActionsSheet({icons={},song,liked=false,offline=false,store,onDismi
       accessibilityRole:"button",accessibilityLabel:"Crear nuevo "+NAMES[kind]},
       lbl("+  Crear "+NAMES[kind]+" personal",S.createLabel))
     ):h(ScrollView,{keyboardShouldPersistTaps:"handled",contentContainerStyle:S.menu},
-     lbl("Nueva "+NAMES[kind],S.sectionTitle),
+     lbl("Crear "+(destination==="ensayo"?"ensayo":NAMES[kind]),S.sectionTitle),
      lbl("Escribe un nombre. Se guardará solo en tu teléfono.",S.hint),
      h(TextInput,{style:S.input,value:name,onChangeText:setName,maxLength:120,
       autoFocus:true,placeholder:"Ej. Cantos para el domingo",placeholderTextColor:T.muted,

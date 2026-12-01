@@ -27,6 +27,8 @@ const grouped=screens.SongsScreen({...props,eligible:[song,alternate],versionsFo
 const groupedRow=find(grouped,n=>n.type==="LibrarySongRow");assert.equal(groupedRow.props.versionCount,2);groupedRow.props.onOpen();assert.equal(calls.at(-1)[0],"family");assert.equal(calls.at(-1)[2].length,2);
 const chooser=screens.VersionFamilyScreen({...props,songId:"s",ids:["s","t"],model:{songs:[song,alternate],versionsForSong:family}});
 const alternative=find(chooser,n=>n.type==="LibrarySongRow"&&n.props.song.id==="t");assert.equal(alternative.props.capoText,"Capo 2");assert.equal(alternative.props.versionName,"Coral");alternative.props.onOpen();assert.equal(calls.at(-1)[1].id,"t");
+const addChooser=screens.VersionFamilyScreen({...props,songId:"s",ids:["s","t"],model:{songs:[song,alternate],versionsForSong:family},onAddFamily:s=>calls.push(["add-family",s.id])});
+find(addChooser,n=>n.type==="Btn"&&n.props.text==="Agregar a colección").props.onPress();assert.deepEqual(calls.at(-1),["add-family","s"]);
 const searched=screens.SongsScreen({...props,query:"cielo",eligible:[alternate],versionsForSong:family,openVersionFamily:()=>{throw Error("Search must open individual song")}});
 find(searched,n=>n.type==="LibrarySongRow").props.onOpen();assert.equal(calls.at(-1)[1].id,"t");
 const artists=screens.ArtistsScreen(props);find(artists,n=>n.type==="LibraryArtistCard").props.onOpen();assert.equal(calls.at(-1)[1].id,"a");
