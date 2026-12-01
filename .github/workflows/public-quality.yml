@@ -305,6 +305,8 @@ jobs:
       - name: Test explicit public pages lifecycle
         run: node tests/admin-public-pages-lifecycle.cjs
 
+      - name: Test Admin collection selection
+        run: node admin-mobile/tests/collection-song-selection.test.js
       - name: Test Studio arrangement isolation
         run: node mobile/tests/studio-musical-versions.test.js
       - name: Test web musical library
