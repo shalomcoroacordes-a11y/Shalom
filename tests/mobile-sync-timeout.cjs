@@ -5,6 +5,7 @@ const source=fs.readFileSync("mobile/src/sync.js","utf8");
 function load(fetchImpl,timer){
  const module={exports:{}};
  const sandbox={module,exports:module.exports,fetch:fetchImpl,AbortController,setTimeout:timer||setTimeout,clearTimeout:()=>{},require(name){
+  if(name==="./song-versions-core")return require("../mobile/src/song-versions-core");
   if(name==="@react-native-community/netinfo")return {default:{fetch:async()=>({isConnected:true,isInternetReachable:true,type:"wifi"})}};
   if(name==="./config")return {SUPABASE_URL:"https://example.test",PUBLISHABLE_KEY:"public",TABLES:["songs"]};
   if(name==="./catalog-incremental-sync")return require("../mobile/src/catalog-incremental-sync");
@@ -16,9 +17,9 @@ function load(fetchImpl,timer){
 }
 (async()=>{
  let calls=0;
- const good=load(async(url,options)=>{calls++;assert.ok(options.signal);if(url.includes("/rpc/"))return {ok:false,status:404,json:async()=>({code:"PGRST202"})};return {ok:true,json:async()=>[{id:"one"}]}});
+ const good=load(async(url,options)=>{calls++;assert.ok(options.signal);if(url.includes("/rpc/"))return {ok:false,status:404,json:async()=>({code:"PGRST202"})};if(url.includes("/song_versions?"))return {ok:false,status:404,json:async()=>({code:"PGRST205"})};return {ok:true,json:async()=>[{id:"one"}]}});
  const result=await good.syncAll();
- assert.equal(result.totalSongs,1);assert.equal(calls,2);
+ assert.equal(result.totalSongs,1);assert.equal(calls,3);
  const bad=load(async(url,options)=>new Promise((resolve,reject)=>{
   options.signal.addEventListener("abort",()=>reject(Object.assign(new Error("aborted"),{name:"AbortError"})),{once:true});
  }),fn=>{fn();return 1});

@@ -11,6 +11,7 @@ const songs = [
   { id: "c", title: "Otro", tone: "E" },
   { id: "d", title: "No relacionado", tone: "F" }
 ];
+const artists = [{song_id:"b",artists:{name:"Coro de prueba"}}];
 const edges = [
   { id: "1", parent_song_id: "a", version_song_id: "b", label: "Acústica", sort_order: 0 },
   { id: "2", parent_song_id: "a", version_song_id: "c", label: "Coral", sort_order: 1 }
@@ -31,7 +32,7 @@ async function scenario(id, { fail = false, relations = edges, available = songs
     return {
       select() { return this; },
       in(column, ids) {
-        this.rows = (table === "songs" ? available : relations).filter(row => ids.includes(row[column]));
+        this.rows = (table === "songs" ? available : table === "song_artists" ? artists : relations).filter(row => ids.includes(row[column]));
         return this;
       },
       limit() {
@@ -61,6 +62,7 @@ test("sibling versions, selected arrangement, concert key and capo shapes", asyn
   assert.equal(select.value, "b");
   const option = select.children.find(row => row.value === "b");
   assert.equal(option.selected, true);
+  assert.match(option.textContent, /Coro de prueba/);
   assert.match(option.textContent, /Acústica.*Tono D.*Capo 2.*figuras en C/);
   select.value = "c";
   select.change();

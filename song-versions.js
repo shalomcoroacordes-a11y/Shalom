@@ -58,18 +58,35 @@
     return { ids: [...ids], incoming };
   }
 
-  function description(song, edge) {
+  async function artistText(ids) {
+    // Metadata is supplementary: a failed artist query must not hide arrangements.
+    try {
+      const {data,error}=await db.from("song_artists").select("song_id,artists(name)").in("song_id",ids);
+      if(error)return new Map();
+      const names=new Map();
+      for(const row of data||[]){
+        const id=String(row.song_id), name=row.artists?.name;
+        if(!name)continue;
+        if(!names.has(id))names.set(id,new Set());
+        names.get(id).add(name);
+      }
+      return new Map([...names].map(([id,values])=>[id,[...values].join(" · ")]));
+    }catch{return new Map();}
+  }
+
+  function description(song, edge, artist) {
     const name = edge ? edge.label || "Versión alternativa" : "Versión original";
     const capo = Number(song.capo_position || 0);
     return [
       name,
       song.title,
+      artist,
       song.tone && `Tono ${song.tone}`,
       capo > 0 ? `Capo ${capo}${song.capo_key ? ` (figuras en ${song.capo_key})` : ""}` : "Sin capo"
     ].filter(Boolean).join(" · ");
   }
 
-  function renderSelector(id, songs, incoming) {
+  function renderSelector(id, songs, incoming, artists) {
     const meta = document.getElementById("songMeta");
     if (!meta?.parentNode || songs.length < 2 || !songs.some((song) => String(song.id) === id)) return;
     if (document.getElementById("songVersionsSection")) return;
@@ -86,7 +103,7 @@
       const key = String(song.id);
       const option = document.createElement("option");
       option.value = key;
-      option.textContent = description(song, incoming.get(key));
+      option.textContent = description(song, incoming.get(key), artists.get(key));
       option.selected = key === id;
       select.append(option);
     }
@@ -123,7 +140,7 @@
           String(a.title || "").localeCompare(String(b.title || ""), "es") ||
           String(a.id).localeCompare(String(b.id));
       });
-      renderSelector(id, songs, incoming);
+      renderSelector(id, songs, incoming, await artistText(songs.map(song=>String(song.id))));
     } catch {
       // A missing table, unavailable server or incomplete family must not block
       // the current song reader or change any saved data.
