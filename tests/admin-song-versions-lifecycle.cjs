@@ -8,7 +8,7 @@ let activeForm=null,editing=false,panel=null;
 const pending=[],queries=[];
 function makeForm(id){activeForm={querySelector(selector){assert.equal(selector,".admin-resource-grid");return {insertAdjacentElement(place,node){assert.equal(place,"afterend");panel=node}}}};editing=Boolean(id);panel=null;return activeForm}
 const document={querySelector(selector){if(selector==="#songAdminForm")return activeForm;if(selector==="[data-cancel-song]")return editing?{}:null;if(selector==="#songVersionsAdmin")return panel;return null},querySelectorAll(){return []},createElement(){return {set innerHTML(value){this.firstElementChild={html:value,dataset:{editingSong:value.match(/data-editing-song="([^"]*)"/)?.[1],mode:value.match(/data-mode="([^"]*)"/)?.[1]},remove(){panel=null}}}}}};
-const db={from(table){let key="",id="";return {select(){return this},eq(k,v){key=k;id=v;return this},order(){queries.push({table,key,id});return new Promise(resolve=>pending.push(resolve))}}}};
+const db={from(table){let key="",id="";return {select(){return this},eq(k,v){key=k;id=v;return this},limit(){return Promise.resolve({data:[],error:{code:"42703"}})},order(){queries.push({table,key,id});return new Promise(resolve=>pending.push(resolve))}}}};
 const window={supabaseClient:db};
 vm.runInNewContext(source,{window,document});
 const api=window.ShalomAdminSongVersions;

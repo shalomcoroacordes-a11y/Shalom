@@ -6,7 +6,7 @@ const styles=new Proxy({},{get:(_,key)=>String(key)});
 const controls={txt:(text)=>h("text",{text}),heading:(text)=>h("text",{text}),button:(text,action,kind,disabled)=>h("button",{text,action,disabled:!!disabled}),input:(text,value,action)=>h("input",{text,value,action}),wrapChips:(choices,selected,action)=>h("chips",{choices,selected,action}),itemRow:(text,sub,action)=>h("row",{text,sub,action})};
 let dialog;
 const native={View:"View",Text:"Text",ScrollView:"ScrollView",Alert:{alert:(...args)=>{dialog=args}}};
-const modules={"react":{createElement:h,useState:value=>[value,()=>{}]},"react-native":native,"../styles":{S:styles,C:styles},"../model":model,"../permissions":permissions,"../components/ScorePreview":"ScorePreview","../components/Controls":controls,"../components/EditorFields":{Field:"Field"},"../trash-format":require("../src/trash-format"),"./StudioHistory":"StudioHistory"};
+const modules={"react":{createElement:h,useState:value=>[value,()=>{}]},"react-native":native,"../styles":{S:styles,C:styles},"../model":model,"../permissions":permissions,"../components/ScorePreview":"ScorePreview","../components/Controls":controls,"../components/EditorFields":{Field:"Field"},"../trash-format":require("../src/trash-format"),"./StudioHistory":"StudioHistory","./SongRelationsScreen":"SongRelationsScreen"};
 function load(name){const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(root,"screens",name+".js"),"utf8"),{module,require:id=>{assert.ok(modules[id],"Unexpected dependency "+id);return modules[id]}});return module.exports;}
 function nodes(value){if(Array.isArray(value))return value.flatMap(nodes);if(!value||typeof value!=="object")return [];return [value,...nodes(value.children)];}
 function find(tree,type,text){const result=nodes(tree).find(n=>n.type===type&&n.props.text===text);assert.ok(result,type+" "+text);return result.props;}
@@ -27,6 +27,7 @@ tree=Editor({...editorProps,editorSaving:true});assert.equal(find(tree,"button",
 const listHistory=()=>calls.push(["history-list"]),chooseHistory=(...args)=>calls.push(["history-choose",...args]);
 const lyricOnlyTree=Editor({...editorProps,editing:{id:"song-id",expected:"r2"},studioStatus:{id:"song-id",checked:true,arrangement:{v:1,k:"lyrics",j:[]}}});assert.ok(nodes(lyricOnlyTree).some(n=>n.type==="text"&&n.value==="✓ Indicaciones publicadas · sin acompañamiento")||JSON.stringify(lyricOnlyTree).includes("✓ Indicaciones publicadas · sin acompañamiento"));assert.ok(find(lyricOnlyTree,"button","Configurar acompañamiento de guitarra"));
 const historyProps={...editorProps,editing:{id:"song-id",expected:"r2"},historyOwner:"owner",listStudioHistory:listHistory,chooseStudioHistory:chooseHistory};
+const relationView=nodes(Editor({...historyProps,section:"Versiones",relationService:{}})).find(n=>n.type==="SongRelationsScreen");assert.ok(relationView);assert.equal(relationView.props.songId,"song-id");assert.equal(relationView.props.canWrite,true);
 const history=nodes(Editor(historyProps)).find(n=>n.type==="StudioHistory");
 assert.ok(history);assert.equal(history.props.revision,"r2");assert.equal(history.props.key,JSON.stringify(["owner","song-id","r2"]));
 history.props.onList();history.props.onChoose("revision",false);assert.deepEqual(calls.splice(0),[["history-list"],["history-choose","revision",false]]);

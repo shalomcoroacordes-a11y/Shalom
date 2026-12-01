@@ -8,8 +8,9 @@ const ScorePreview=require("../components/ScorePreview");
 const {txt,button,wrapChips}=require("../components/Controls");
 const {Field}=require("../components/EditorFields");
 const StudioHistory=require("./StudioHistory");
+const SongRelationsScreen=require("./SongRelationsScreen");
 const h=React.createElement;
-function EditorScreen({form,selectedType,section,update,adminBack,setSection,lists,localId,editing,studioStatus,openStudio,openLyricCues,listStudioHistory,chooseStudioHistory,historyOwner,editorSaving,saveDraft,access,offline}){
+function EditorScreen({form,selectedType,section,update,adminBack,setSection,lists,localId,editing,studioStatus,openStudio,openLyricCues,listStudioHistory,chooseStudioHistory,historyOwner,editorSaving,saveDraft,access,offline,relationService}){
   if(!form)return null;
   const specs=FIELDS[selectedType]||[];
   const song=selectedType==="songs";
@@ -21,8 +22,8 @@ function EditorScreen({form,selectedType,section,update,adminBack,setSection,lis
   const lyricPublication=studioStatus?.arrangement?.k==="lyrics",musicalArrangement=(studioStatus?.draft||studioStatus?.arrangement),hasMusic=!!musicalArrangement&&musicalArrangement.k!=="lyrics";
   return h(View,{style:{gap:14}},
    h(View,{style:S.apart},h(View,null,txt("Editar "+(TITLES[selectedType]||selectedType),S.kicker),txt(form.title||form.name||"Nuevo contenido",S.section)),button("Volver",adminBack,"secondary")),
-   song?wrapChips(["Datos","Colaboradores","Letra","Capos","Enlaces","Vista previa"].map(x=>[x,x]),section,setSection):null,
-   section==="Vista previa"&&song?h(View,{style:S.preview},
+   song?wrapChips(["Datos","Colaboradores","Letra","Capos","Enlaces",...(editing?.expected?["Versiones"]:[]),"Vista previa"].map(x=>[x,x]),section,setSection):null,
+   section==="Versiones"&&song&&editing?.expected?h(SongRelationsScreen,{key:JSON.stringify([historyOwner,editing.id,offline]),songId:editing.id,songs:lists.songs||[],owner:historyOwner,service:relationService,canWrite:canPublish(access,"songs"),offline}):section==="Vista previa"&&song?h(View,{style:S.preview},
     txt(form.title||"Canto sin título",S.section),
     txt("TONO "+(form.tone||"—")+" · CAPO "+(form.capo_position||0),S.caption),
     h(ScorePreview,{value:form.lyrics,embedded:true})
