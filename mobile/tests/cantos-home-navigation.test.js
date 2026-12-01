@@ -21,7 +21,7 @@ assert.match(catalogScreens,/label\("Explorar también por",S.cantosExploreHeadi
 const exploration=fs.readFileSync("src/exploration-screens-ui.js","utf8");
 for(const x of ["Artistas","Categorías","Álbumes","Popurrís oficiales"])assert.ok(exploration.includes(x));
 assert.match(catalogScreens,/onPress:\(\)=>setSongLibraryOpen\(true\)/);
-assert.match(catalogScreens,/eligible\.slice\(0,countLimit\)\.map\(song=>h\(LibrarySongRow/);
+assert.match(catalogScreens,/rows\.slice\(0,countLimit\)\.map\(\(\{song,count,artists,ids\}\)=>h\(LibrarySongRow/);
 assert.match(catalogScreens,/onOptions:\(\)=>setActionSongId\(String\(song.id\)\)/);
 assert.match(catalogScreens,/onLike:\(\)=>toggleLike\(song.id\)/);
 assert.match(app,/onOpenLink:url=>openWeb\(url\)/,"Tutorial links remain available");

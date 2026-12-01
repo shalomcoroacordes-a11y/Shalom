@@ -68,7 +68,7 @@ function groupLibrary(songs,versionsForSong){
   const family=(versionsForSong(song.id)||[]).filter(x=>available.has(String(x.song.id)));
   for(const item of family)seen.add(String(item.song.id));
   seen.add(String(song.id));
-  rows.push(family.length>1?{song:family[0].song,count:family.length,artists:[...new Set(family.flatMap(x=>(x.song._artists||[]).map(a=>a.name).filter(Boolean)))].join(" · ")}:{song,count:1,artists:""});
+  rows.push(family.length>1?{song:family[0].song,count:family.length,ids:family.map(item=>String(item.song.id)),artists:[...new Set(family.flatMap(x=>(x.song._artists||[]).map(a=>a.name).filter(Boolean)))].join(" · ")}:{song,count:1,artists:""});
  }
  return rows.sort((a,b)=>String(a.song.title||"").localeCompare(String(b.song.title||""),"es"));
 }

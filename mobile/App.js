@@ -43,7 +43,7 @@ const Print=require("expo-print");
 const {ProfileScreen}=require("./src/profile-ui");
 const {PROFILE_KEY,defaults:profileDefaults,parseProfile}=require("./src/profile-core");
 const {InitialCover}=require("./src/visual-ui");
-const {SongsScreen,ArtistsScreen,CategoriesScreen,RepertoiresScreen,MedleysScreen}=require("./src/catalog-screens-ui");
+const {SongsScreen,VersionFamilyScreen,ArtistsScreen,CategoriesScreen,RepertoiresScreen,MedleysScreen}=require("./src/catalog-screens-ui");
 const {STORE_KEY:PERSONAL_KEY,emptyStore,parseStore}=require("./src/personal-collections");
 const h=React.createElement;
 const C=require("./src/palette");
@@ -320,7 +320,7 @@ function AppScreen() {
   return h(SettingsScreen,{S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,fullSync,syncSummary,progress,error,goTab,openWeb,renderNotationControl});
  }
  function renderHome(){return h(HomeScreen,{S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error});}
- function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong:model.versionsForSong});}
+ function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong:model.versionsForSong,openVersionFamily:(song,ids)=>openDetail({type:"versions",id:song.id,ids})});}
  function renderArtists(){return h(ArtistsScreen,{S,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,filteredArtists,query,setQuery,setCountLimit,libraryFiltersVisible,setLibraryFiltersVisible,artistTypeFilter,setArtistTypeFilter,countLimit,model,openDetail});}
  function renderCategories(){return h(CategoriesScreen,{S,label,type,SectionHero,SectionFilterBar,SectionSearch,SectionListCard,SectionEmpty,model,folderId,folderType,query,setFolderType,setFolderId,setQuery,sectionSearchOpen,selectSong});}
  function renderMore(){
@@ -482,6 +482,7 @@ function AppScreen() {
  const page=detail?.type==="repertoire"&&focusedRepertoire?renderRepertoireDetail(focusedRepertoire)
   :detail?.type==="medley"&&focusedMedley?renderMedleyDetail(focusedMedley)
    :detail?.type==="song"&&active?renderSongDetail(active)
+  :detail?.type==="versions"?h(VersionFamilyScreen,{S,label,icons:HOME_IMAGES,songId:detail.id,ids:detail.ids,model,likedSet,selectSong,toggleLike,setActionSongId,SectionEmpty})
   :detail?.type==="artist"&&focusedArtist?renderArtistDetail(focusedArtist)
   :detail?.type==="album"&&focusedAlbum?renderAlbumDetail(focusedAlbum)
   :tab==="Canciones"?renderSongs():tab==="Popurrís"?renderMedleys():tab==="Artistas"?renderArtists()
@@ -547,7 +548,7 @@ function AppScreen() {
     h(Image,{source:HOME_IMAGES.settings,style:S.headerActionIcon,resizeMode:"contain"}))):
   !immersiveActive&&settingsOpen?h(AppSectionHeader,{section:"Configuración",onBack:()=>setSettingsOpen(false)}):
   !immersiveActive&&detail&&!isReader?h(AppDetailHeader,{
-   section:detail.type==="artist"?"Artista":detail.type==="album"?"Álbum":
+   section:detail.type==="versions"?"Versiones musicales":detail.type==="artist"?"Artista":detail.type==="album"?"Álbum":
     detail.type==="medley"?"Popurrí":detail.type==="repertoire"?"Repertorio":"Detalle",
    onBack:back
   }):

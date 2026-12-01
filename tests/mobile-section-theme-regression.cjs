@@ -42,7 +42,7 @@ assert.match(songs,/\["liked","Mis me gusta"\]/,"Favorites remain accessible via
 assert.match(songs,/h\(LibrarySongRow,/,"Song cards show colored initials and quick actions");
 assert.match(artists,/h\(LibraryArtistCard,/,"Artists are in a polished two-column gallery");
 assert.match(songs,/setOnlyLiked/,"Keep device-only likes filtering");
-assert.match(songs,/eligible\.slice\(0,countLimit\)/,"Keep song pagination");
+assert.match(songs,/rows\.slice\(0,countLimit\)/,"Keep song pagination");
 assert.match(songs,/selectSong\(song\)/,"Songs must still open");
 assert.match(artists,/model\.songsForArtist\(a\.id\)\.length/,"Artist song counts come from catalog");
 assert.match(artists,/style:S\.artistGrid/,"Artists are shown in a responsive two-column gallery");
