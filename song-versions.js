@@ -4,80 +4,130 @@
 
   const db = window.supabaseClient;
   const params = new URLSearchParams(location.search);
-  const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
-  const songHref = (song) => song?.slug ? `cancion.html?slug=${encodeURIComponent(song.slug)}` : `cancion.html?id=${encodeURIComponent(song?.id || "")}`;
+  const familyLimit = 200;
+  const songHref = (song) => song.slug
+    ? `cancion.html?slug=${encodeURIComponent(song.slug)}`
+    : `cancion.html?id=${encodeURIComponent(song.id)}`;
 
   async function currentSongId() {
     const id = params.get("id");
     if (id) return id;
     const slug = params.get("slug");
     if (!slug || !db) return "";
-    const { data } = await db.from("songs").select("id").eq("slug", slug).maybeSingle();
-    return data?.id || "";
+    const { data, error } = await db.from("songs").select("id").eq("slug", slug).maybeSingle();
+    if (error) throw error;
+    return String(data?.id || "");
   }
 
-  function ensureSection() {
-    let section = document.getElementById("songVersionsSection");
-    if (section) return section;
-    section = document.createElement("section");
-    section.className = "section related-songs-section";
+  // Resolve the connected family, not just the current song's direct neighbors.
+  // A sibling must be reachable from either the original or another arrangement.
+  async function loadFamily(id) {
+    const ids = new Set([id]);
+    const edges = new Map();
+    let frontier = [id];
+    while (frontier.length) {
+      const batch = frontier.splice(0, 40);
+      const results = await Promise.all(["parent_song_id", "version_song_id"].map((column) =>
+        db.from("song_versions").select("id,parent_song_id,version_song_id,label,notes,sort_order")
+          .in(column, batch).limit(familyLimit + 1)
+      ));
+      for (const result of results) {
+        if (result.error) throw result.error;
+        if ((result.data || []).length > familyLimit) throw new Error("Version family exceeds limit");
+        for (const edge of result.data || []) {
+          if (!edge.parent_song_id || !edge.version_song_id) continue;
+          edges.set(String(edge.id), edge);
+          for (const key of [edge.parent_song_id, edge.version_song_id].map(String)) {
+            if (ids.has(key)) continue;
+            ids.add(key);
+            if (ids.size > familyLimit) throw new Error("Version family exceeds limit");
+            frontier.push(key);
+          }
+        }
+      }
+    }
+    const ordered = [...edges.values()].sort((a, b) =>
+      Number(a.sort_order || 0) - Number(b.sort_order || 0) ||
+      String(a.id).localeCompare(String(b.id))
+    );
+    const incoming = new Map();
+    for (const edge of ordered) {
+      const key = String(edge.version_song_id);
+      if (!incoming.has(key)) incoming.set(key, edge);
+    }
+    return { ids: [...ids], incoming };
+  }
+
+  function description(song, edge) {
+    const name = edge ? edge.label || "Versión alternativa" : "Versión original";
+    const capo = Number(song.capo_position || 0);
+    return [
+      name,
+      song.title,
+      song.tone && `Tono ${song.tone}`,
+      capo > 0 ? `Capo ${capo}${song.capo_key ? ` (figuras en ${song.capo_key})` : ""}` : "Sin capo"
+    ].filter(Boolean).join(" · ");
+  }
+
+  function renderSelector(id, songs, incoming) {
+    const meta = document.getElementById("songMeta");
+    if (!meta?.parentNode || songs.length < 2 || !songs.some((song) => String(song.id) === id)) return;
+    if (document.getElementById("songVersionsSection")) return;
+    const section = document.createElement("div");
     section.id = "songVersionsSection";
-    section.hidden = true;
-    section.innerHTML = `<div class="section-heading split-heading"><div><p class="hero-kicker">Versiones</p><h2>Otras versiones</h2></div><a class="text-link" href="canciones.html">Ver canciones</a></div><div class="songs-grid" id="songVersionsGrid"></div>`;
-    const related = document.getElementById("relatedSongsSection");
-    if (related?.parentNode) related.parentNode.insertBefore(section, related);
-    else document.querySelector("main")?.append(section);
-    return section;
-  }
-
-  async function artistText(songIds) {
-    if (!songIds.length || !db) return new Map();
-    const { data } = await db.from("song_artists").select("song_id,artists(name)").in("song_id", songIds);
-    const map = new Map();
-    (data || []).forEach((row) => {
-      const id = String(row.song_id);
-      if (!map.has(id)) map.set(id, []);
-      if (row.artists?.name) map.get(id).push(row.artists.name);
+    section.className = "song-filters";
+    const label = document.createElement("label");
+    label.htmlFor = "songVersionSelect";
+    label.textContent = "Versión musical";
+    const select = document.createElement("select");
+    select.id = "songVersionSelect";
+    select.className = "filter-btn";
+    for (const song of songs) {
+      const key = String(song.id);
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = description(song, incoming.get(key));
+      option.selected = key === id;
+      select.append(option);
+    }
+    select.value = id;
+    select.addEventListener("change", () => {
+      const target = songs.find((song) => String(song.id) === select.value);
+      if (target && String(target.id) !== id) location.assign(songHref(target));
     });
-    return new Map([...map.entries()].map(([id, names]) => [id, names.join(" · ")]));
+    section.append(label, select);
+    const notes = incoming.get(id)?.notes;
+    if (notes) {
+      const text = document.createElement("small");
+      text.className = "muted-text";
+      text.textContent = notes;
+      section.append(text);
+    }
+    meta.parentNode.insertBefore(section, meta);
   }
 
   async function loadVersions() {
     if (!db) return;
-    const id = await currentSongId();
-    if (!id) return;
-    const [asParent, asVersion] = await Promise.all([
-      db.from("song_versions").select("*").eq("parent_song_id", id).order("sort_order", { ascending: true }),
-      db.from("song_versions").select("*").eq("version_song_id", id).order("sort_order", { ascending: true })
-    ]);
-    if (asParent.error || asVersion.error) return;
-    const rows = [...(asParent.data || []), ...(asVersion.data || [])];
-    const seen = new Set();
-    const targets = rows.map((row) => ({ row, targetId: String(row.parent_song_id) === String(id) ? row.version_song_id : row.parent_song_id })).filter((item) => {
-      const key = String(item.targetId || "");
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    if (!targets.length) return;
-    const targetIds = targets.map((item) => item.targetId);
-    const songsRes = await db.from("songs").select("id,title,slug,song_type,tone").in("id", targetIds);
-    if (songsRes.error || !(songsRes.data || []).length) return;
-    const songs = new Map((songsRes.data || []).map((song) => [String(song.id), song]));
-    const artists = await artistText(targetIds);
-    const cards = targets.map(({ row, targetId }) => {
-      const song = songs.get(String(targetId));
-      if (!song) return "";
-      const label = row.label || "Versión alternativa";
-      const meta = [artists.get(String(targetId)), song.tone ? `Tono ${song.tone}` : "", song.song_type].filter(Boolean).join(" · ");
-      return `<a class="song-card song-link-card" href="${songHref(song)}"><p class="artists-line">${esc(label)}</p><h3>${esc(song.title || "Canción")}</h3><p>${esc(meta || "Ver versión")}</p>${row.notes ? `<p class="muted-text">${esc(row.notes)}</p>` : ""}</a>`;
-    }).filter(Boolean).join("");
-    if (!cards) return;
-    const section = ensureSection();
-    const grid = document.getElementById("songVersionsGrid");
-    if (!grid) return;
-    grid.innerHTML = cards;
-    section.hidden = false;
+    try {
+      const id = await currentSongId();
+      if (!id) return;
+      const { ids, incoming } = await loadFamily(id);
+      if (ids.length < 2) return;
+      const { data, error } = await db.from("songs")
+        .select("id,title,slug,tone,capo_position,capo_key").in("id", ids);
+      if (error) throw error;
+      const songs = (data || []).sort((a, b) => {
+        const ea = incoming.get(String(a.id)), eb = incoming.get(String(b.id));
+        return Number(Boolean(ea)) - Number(Boolean(eb)) ||
+          Number(ea?.sort_order || 0) - Number(eb?.sort_order || 0) ||
+          String(a.title || "").localeCompare(String(b.title || ""), "es") ||
+          String(a.id).localeCompare(String(b.id));
+      });
+      renderSelector(id, songs, incoming);
+    } catch {
+      // A missing table, unavailable server or incomplete family must not block
+      // the current song reader or change any saved data.
+    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", loadVersions, { once: true });
