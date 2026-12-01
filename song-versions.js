@@ -24,6 +24,7 @@
   async function loadFamily(id) {
     const ids = new Set([id]);
     const edges = new Map();
+    const related = new Map();
     let frontier = [id];
     while (frontier.length) {
       const batch = frontier.splice(0, 40);
@@ -35,7 +36,11 @@
         if (result.error) throw result.error;
         if ((result.data || []).length > familyLimit) throw new Error("Version family exceeds limit");
         for (const edge of result.data || []) {
-          if (!edge.parent_song_id || !edge.version_song_id || (edge.relation_kind!=null&&edge.relation_kind!=="version")) continue;
+          if (!edge.parent_song_id || !edge.version_song_id) continue;
+          if (edge.relation_kind!=null&&edge.relation_kind!=="version") {
+            if (["related","contains_fragment"].includes(edge.relation_kind) && [edge.parent_song_id,edge.version_song_id].map(String).includes(id)) related.set(String(edge.id),edge);
+            continue;
+          }
           edges.set(String(edge.id), edge);
           for (const key of [edge.parent_song_id, edge.version_song_id].map(String)) {
             if (ids.has(key)) continue;
@@ -55,7 +60,7 @@
       const key = String(edge.version_song_id);
       if (!incoming.has(key)) incoming.set(key, edge);
     }
-    return { ids: [...ids], incoming };
+    return { ids: [...ids], incoming, related: [...related.values()] };
   }
 
   async function artistText(ids) {
@@ -123,17 +128,43 @@
     meta.parentNode.insertBefore(section, meta);
   }
 
+  function renderRelated(id, edges, songs) {
+    const meta = document.getElementById("songMeta");
+    if (!meta?.parentNode || !edges.length || document.getElementById("songRelatedSection")) return;
+    const byId = new Map(songs.map(song => [String(song.id),song]));
+    const section = document.createElement("div");
+    section.id = "songRelatedSection";
+    section.className = "song-filters";
+    const heading = document.createElement("h3");
+    heading.textContent = "Cantos relacionados";
+    section.append(heading);
+    let count=0;
+    for(const edge of edges){
+      const forward=String(edge.parent_song_id)===id;
+      const song=byId.get(String(forward?edge.version_song_id:edge.parent_song_id));
+      if(!song||String(song.id)===id)continue;
+      const row=document.createElement("div"),link=document.createElement("a"),detail=document.createElement("small");
+      link.href=songHref(song);link.className="filter-btn";link.textContent=song.title||"Canto relacionado";
+      detail.className="muted-text";
+      detail.textContent=[edge.relation_kind==="related"?"Canto relacionado":forward?"Contiene un fragmento de este canto":"Este canto contiene un fragmento de esta obra",song.tone?"Tono "+song.tone:"",edge.notes].filter(Boolean).join(" · ");
+      row.append(link,detail);section.append(row);count++;
+    }
+    if(count)meta.parentNode.insertBefore(section,meta);
+  }
+
   async function loadVersions() {
     if (!db) return;
     try {
       const id = await currentSongId();
       if (!id) return;
-      const { ids, incoming } = await loadFamily(id);
-      if (ids.length < 2) return;
+      const { ids, incoming, related } = await loadFamily(id);
+      if (ids.length < 2 && !related.length) return;
+      const allIds=[...new Set([...ids,...related.map(edge=>String(String(edge.parent_song_id)===id?edge.version_song_id:edge.parent_song_id))])];
       const { data, error } = await db.from("songs")
-        .select("id,title,slug,tone,capo_position,capo_key").in("id", ids);
+        .select("id,title,slug,tone,capo_position,capo_key").in("id", allIds);
       if (error) throw error;
-      const songs = (data || []).sort((a, b) => {
+      const familyIds=new Set(ids);
+      const songs = (data || []).filter(song=>familyIds.has(String(song.id))).sort((a, b) => {
         const ea = incoming.get(String(a.id)), eb = incoming.get(String(b.id));
         return Number(Boolean(ea)) - Number(Boolean(eb)) ||
           Number(ea?.sort_order || 0) - Number(eb?.sort_order || 0) ||
@@ -141,6 +172,7 @@
           String(a.id).localeCompare(String(b.id));
       });
       renderSelector(id, songs, incoming, await artistText(songs.map(song=>String(song.id))));
+      renderRelated(id,related,data||[]);
     } catch {
       // A missing table, unavailable server or incomplete family must not block
       // the current song reader or change any saved data.

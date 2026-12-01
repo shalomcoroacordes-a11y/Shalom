@@ -18,6 +18,8 @@
   let requestSequence = 0;
   let loading = false;
   let loaded = false;
+  let typedSupported = false;
+  let saving = false;
   let loadError = "";
 
   function isEditingSong() {
@@ -29,12 +31,21 @@
     requestSequence++;
     loading = false;
     loaded = false;
+    typedSupported = false;
+    saving = false;
     loadError = "";
     editingSongId = "";
     songs = [];
     versions = [];
     searchText = "";
     targetSongId = "";
+  }
+
+  function kindLabel(row) {
+    const kind=row.relation_kind||"version";
+    if(kind==="related")return "Canto relacionado";
+    if(kind==="contains_fragment")return String(row.parent_song_id)===String(editingSongId)?"Contiene un fragmento de este canto":"Este canto contiene un fragmento de";
+    return kind==="version"?"Versión musical":"Relación no reconocida";
   }
 
   function songLabel(song) {
@@ -82,20 +93,20 @@
       selected.innerHTML = selectedHTML();
       selected.hidden = !targetSongId;
     }
-    if (button) button.disabled = !targetSongId;
+    if (button) button.disabled = !targetSongId || !loaded || saving;
     bindPickerButtons();
   }
 
   function panelHTML() {
     const current = currentSong();
     const currentTitle = current?.title || "esta canción";
-    return `<div class="admin-resource-draft" id="songVersionsAdmin" data-editing-song="${esc(editingSongId)}"><h4>Otras versiones de la canción</h4><p class="admin-note">Relaciona <strong>${esc(currentTitle)}</strong> con otra canción cuando sea la misma obra en otra versión, artista, tono o arreglo.</p><input id="songVersionSearch" value="${esc(searchText)}" placeholder="Buscar canción existente para relacionar" autocomplete="off"><div class="admin-mini-list" id="songVersionResults">${availableSongsHTML()}</div><p class="admin-note" id="songVersionSelected" ${targetSongId ? "" : "hidden"}>${selectedHTML()}</p><div class="admin-form-grid"><label>Etiqueta<input id="songVersionLabel" placeholder="Ejemplo: Versión acústica, En vivo, Ministerio X"></label><label>Notas<input id="songVersionNotes" placeholder="Opcional: diferencia principal"></label></div><div class="admin-actions"><button class="song-btn small-btn" id="addSongVersion" type="button" ${targetSongId ? "" : "disabled"}>Agregar versión</button></div><div class="admin-mini-list" id="songVersionCurrentList">${versions.length ? versions.map((row) => versionRowHTML(row)).join("") : `<p class="admin-note">Todavía no hay versiones relacionadas.</p>`}</div><p class="admin-message" id="songVersionsAdminStatus" aria-live="polite"></p></div>`;
+    return `<div class="admin-resource-draft" id="songVersionsAdmin" data-editing-song="${esc(editingSongId)}"><h4>Versiones y cantos relacionados</h4><p class="admin-note">Relaciona <strong>${esc(currentTitle)}</strong> con otro canto. Solo las versiones de la misma obra se agrupan.</p><label>Tipo de relación<select id="songRelationKind"><option value="version">Versión musical</option><option value="related" ${typedSupported?"":"disabled"}>Canto relacionado</option><option value="contains_fragment" ${typedSupported?"":"disabled"}>Contiene fragmento</option></select></label>${typedSupported?"":`<p class="admin-note">Los tipos adicionales estarán disponibles cuando el servidor sea compatible.</p>`}<p class="admin-note" id="songRelationExplanation">La versión conserva su título, artista y letra independientes.</p><input id="songVersionSearch" value="${esc(searchText)}" placeholder="Buscar canción existente para relacionar" autocomplete="off"><div class="admin-mini-list" id="songVersionResults">${availableSongsHTML()}</div><p class="admin-note" id="songVersionSelected" ${targetSongId ? "" : "hidden"}>${selectedHTML()}</p><div class="admin-form-grid"><label>Etiqueta<input id="songVersionLabel" placeholder="Ejemplo: Versión acústica, En vivo, Ministerio X"></label><label>Notas<input id="songVersionNotes" placeholder="Opcional: diferencia principal"></label></div><div class="admin-actions"><button class="song-btn small-btn" id="addSongVersion" type="button" ${targetSongId ? "" : "disabled"}>Agregar relación</button></div><div class="admin-mini-list" id="songVersionCurrentList">${versions.length ? versions.map((row) => versionRowHTML(row)).join("") : `<p class="admin-note">Todavía no hay versiones relacionadas.</p>`}</div><p class="admin-message" id="songVersionsAdminStatus" aria-live="polite"></p></div>`;
   }
 
   function versionRowHTML(row) {
     const otherId = String(row.parent_song_id) === String(editingSongId) ? row.version_song_id : row.parent_song_id;
     const song = songs.find((item) => String(item.id) === String(otherId));
-    return `<div class="admin-mini-item"><div><strong>${esc(song?.title || "Canción relacionada")}</strong><br><small>${esc([row.label || "Versión", song?.tone ? `Tono ${song.tone}` : ""].filter(Boolean).join(" · "))}</small>${row.notes ? `<br><small>${esc(row.notes)}</small>` : ""}</div><button class="song-btn small-btn secondary" type="button" data-remove-version="${esc(row.id)}">Quitar</button></div>`;
+    return `<div class="admin-mini-item"><div><strong>${esc(song?.title || "Canción relacionada")}</strong><br><small>${esc([kindLabel(row), row.label, song?.tone ? `Tono ${song.tone}` : ""].filter(Boolean).join(" · "))}</small>${row.notes ? `<br><small>${esc(row.notes)}</small>` : ""}</div><button class="song-btn small-btn secondary" type="button" data-remove-version="${esc(row.id)}">Quitar</button></div>`;
   }
 
   function insertBox(html) {
@@ -140,14 +151,16 @@
     loadError = "";
     status("Cargando versiones…");
     try {
-      const [songsRes, parentRes, versionRes] = await Promise.all([
+      const [songsRes, parentRes, versionRes, typeRes] = await Promise.all([
         db.from("songs").select("id,title,slug,song_type,tone").order("title", { ascending: true }),
         db.from("song_versions").select("*").eq("parent_song_id", id).order("sort_order", { ascending: true }),
-        db.from("song_versions").select("*").eq("version_song_id", id).order("sort_order", { ascending: true })
+        db.from("song_versions").select("*").eq("version_song_id", id).order("sort_order", { ascending: true }),
+        db.from("song_versions").select("relation_kind").limit(1)
       ]);
       if (!current()) return false;
       const error = parentRes.error || versionRes.error || songsRes.error;
       if (error) throw error;
+      typedSupported = !typeRes.error;
       songs = songsRes.data || [];
       versions = [...(parentRes.data || []), ...(versionRes.data || [])];
       loaded = true;
@@ -159,7 +172,7 @@
       if (!current()) return false;
       loading = false;
       loaded = false;
-      loadError = missingTable(error) ? "Falta ejecutar supabase-song-versions.sql en Supabase." : "No se pudieron cargar las versiones.";
+      loadError = missingTable(error) ? "Las relaciones musicales no están disponibles en el servidor." : "No se pudieron cargar las versiones.";
       status(loadError, true);
       return false;
     }
@@ -187,6 +200,8 @@
       });
     }
     bindPickerButtons();
+    const kind=$("#songRelationKind");
+    if(kind)kind.addEventListener("change",()=>{const help=$("#songRelationExplanation");if(help)help.textContent=kind.value==="contains_fragment"?"El canto seleccionado contiene una parte del canto actual. No se agruparán.":kind.value==="related"?"Ambos cantos conservan su lugar independiente.":"La versión conserva su título, artista y letra independientes.";});
     const add = $("#addSongVersion");
     if (add && add.dataset.boundAddVersion !== "1") {
       add.dataset.boundAddVersion = "1";
@@ -200,21 +215,29 @@
   }
 
   async function addVersion() {
-    if (!isEditingSong() || !editingSongId || !targetSongId) return;
+    if (!isEditingSong() || !editingSongId || !targetSongId || !loaded || saving) return;
     const id = editingSongId, owner = generation;
     if (!isCurrent(id, owner)) return;
+    const relationKind=$("#songRelationKind")?.value||"version";
+    if(!["version","related","contains_fragment"].includes(relationKind)||(!typedSupported&&relationKind!=="version")){
+      status("Este tipo de relación todavía no es compatible con el servidor.",true);return;
+    }
+    saving=true;refreshPicker();
     status("Guardando relación…");
-    const label = $("#songVersionLabel")?.value?.trim() || "Versión alternativa";
+    const label = $("#songVersionLabel")?.value?.trim() || (relationKind==="version"?"Versión alternativa":null);
     const notes = $("#songVersionNotes")?.value?.trim() || null;
-    const { error } = await db.from("song_versions").insert([{ parent_song_id: id, version_song_id: targetSongId, label, notes, sort_order: versions.length }]);
+    const payload={parent_song_id:id,version_song_id:targetSongId,label,notes,sort_order:versions.length,...(typedSupported?{relation_kind:relationKind}:{})};
+    let error;
+    try{const result=await db.from("song_versions").insert([payload]);error=result.error;}catch(cause){error=cause;}
     if (!isCurrent(id, owner)) return;
+    saving=false;refreshPicker();
     if (error) {
-      status(missingTable(error) ? "Falta ejecutar supabase-song-versions.sql en Supabase." : `No se pudo agregar: ${error.message}`, true);
+      status(missingTable(error) ? "Las relaciones musicales no están disponibles en el servidor." : `No se pudo agregar: ${error.message}`, true);
       return;
     }
     targetSongId = "";
     searchText = "";
-    if (await loadPanel() && isCurrent(id, owner)) status("Versión agregada.");
+    if (await loadPanel() && isCurrent(id, owner)) status("Relación agregada.");
   }
 
   async function removeVersion(id) {
