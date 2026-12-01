@@ -582,7 +582,7 @@ function AppScreen() {
    onPrint:actionContext?()=>Print.printAsync({html:buildPrintableSong({...actionSong,lyrics:actionContext.lyrics,_studio:actionContext.lyrics===actionSong.lyrics?actionSong._studio:null},actionContext.shift,showReaderCues,actionContext.override)}):()=>printSong(actionSong),onDownload:()=>checkSongOffline(actionSong),
    onFullScreen:()=>setImmersive(true),onResetTone:actionContext?null:resetTone,
    onAdd:(kind,choice)=>addSongLocally(actionSong,kind,choice)}):null,
-   studioPayload?h(require("./src/studio-screen"),{key:studioQueue?"studio-"+studioQueue.index:"studio-song",payload:studioPayload,onClose:closeStudio,queue:studioQueue,onNext:nextStudio}):null,
+   studioPayload?h(require("./src/studio-screen"),{key:JSON.stringify(["studio",studioQueue?.index??null,studioPayload.song?.id,studioPayload.song?.revision,studioPayload.shift,studioPayload.capo]),payload:studioPayload,onClose:closeStudio,queue:studioQueue,onNext:nextStudio}):null,
    !immersiveActive?h(LocalNotice,{notice,
     bottom:settingsOpen||tab==="Respaldo"||detail?22:tab==="Inicio"?91:86,
     onUndo:()=>{

@@ -28,6 +28,10 @@ function CollectionSongMenu({song,onPress,style,textStyle}){
  if(!song||!onPress)return null;
  return h(Pressable,{style,onPress,accessibilityRole:"button",accessibilityLabel:"Opciones de "+(song.title||"canto")},h(Text,{style:textStyle},"⋮"));
 }
+function collectionVersionLabel(model,song){
+ if(!song)return "";
+ return model.versionsForSong?.(song.id)?.find(option=>String(option.song.id)===String(song.id))?.label||"";
+}
 function RepertoireReader({rep,S,collectionScoreRows,readerFont=15,HOME_IMAGES,label,SectionEmpty,model,transpose,immersiveActive,renderMultiReadingControls,renderStudioCollectionAction,renderMultiReadingScore,openStudioPart,selectSong,onSongOptions,onCopy}){
   const items=Array.isArray(rep.items)?rep.items:[];
   const kind=repertoireType(rep);
@@ -66,7 +70,8 @@ function RepertoireReader({rep,S,collectionScoreRows,readerFont=15,HOME_IMAGES,l
       h(View,{style:{flex:1,minWidth:0}},
        h(View,{style:S.multiMomentPill},label(moment,S.multiMomentText)),
        h(Text,{style:S.multiPartTitle},title),
-       tone?label("Tono "+tone,S.multiPartDetail):null),
+       tone?label("Tono "+tone,S.multiPartDetail):null,
+       collectionVersionLabel(model,song)?label(collectionVersionLabel(model,song),S.multiPartDetail):null),
       h(CollectionSongMenu,{song,style:S.songTopMore,textStyle:S.songTopMoreText,onPress:onSongOptions?()=>onSongOptions(song,{lyrics:song.lyrics||"",shift:scoreShift,capo:position,override:item.cue_override,practiceReady:!!plan.entries[index]?.ready}):null})),
      item.notes?h(Text,{style:S.multiPartNote},item.notes):null,
      h(CollectionCapoControl,{song,selection,onSelect:id=>setCapos(v=>({...v,[key]:id})),style:S.multiTextAction,textStyle:S.multiTextActionLabel}),
@@ -125,7 +130,8 @@ function MedleyReader({medley,S,collectionScoreRows,readerFont=15,HOME_IMAGES,la
       h(View,{style:S.multiPartNumber},label(String(index+1),S.multiPartNumberText)),
       h(View,{style:{flex:1,minWidth:0}},
        h(Text,{style:S.multiPartTitle},fragmentTitle),
-       tone?label("Tono "+transposeOne(tone,delta),S.multiPartDetail):null),
+       tone?label("Tono "+transposeOne(tone,delta),S.multiPartDetail):null,
+       collectionVersionLabel(model,original)?label([original.title!==fragmentTitle?original.title:"",collectionVersionLabel(model,original)].filter(Boolean).join(" · "),S.multiPartDetail):null),
       h(CollectionSongMenu,{song:original,style:S.songTopMore,textStyle:S.songTopMoreText,onPress:onSongOptions?()=>onSongOptions(original,{lyrics:part.lyrics||original.lyrics||"",shift:scoreShift,capo:selection.chosen.position,override:part.cue_override,practiceReady:!!plan.entries[index]?.ready}):null})),
      h(CollectionCapoControl,{song:original,selection,onSelect:id=>setCapos(v=>({...v,[key]:id})),style:S.multiTextAction,textStyle:S.multiTextActionLabel}),
      nav.enabled?h(CollectionSectionScore,{nav,fontSize:readerFont,immersiveActive,S}):renderMultiReadingScore(part.lyrics||original?.lyrics||"Sin letra guardada.",scoreShift,"medley-"+index,undefined,original,part.cue_override,part.tone||original?.tone||null),
@@ -133,7 +139,7 @@ function MedleyReader({medley,S,collectionScoreRows,readerFont=15,HOME_IMAGES,la
       !immersiveActive&&plan.entries[index]?.ready?h(Pressable,{style:S.multiOriginalLink,accessibilityRole:"button",onPress:()=>{setStudioQueue(null);setStudioPayload(plan.entries[index].payload)}},label("♫ Practicar fragmento",S.multiOriginalText)):null,
       original?h(Pressable,{onPress:()=>selectSong(original),accessibilityRole:"button",
        accessibilityLabel:"Abrir "+original.title+" como canto individual",style:S.multiOriginalLink},
-       label("Ver canto original  ›",S.multiOriginalText)):null,
+       label("Ver canto individual  ›",S.multiOriginalText)):null,
       ...tutorials.map((x,i)=>h(Pressable,{key:"video-"+i,onPress:()=>openWeb(x.url),
        accessibilityRole:"button",accessibilityLabel:"Abrir "+x.title,style:S.multiOriginalLink},
        label("▶ "+x.title,S.multiOriginalText))))
