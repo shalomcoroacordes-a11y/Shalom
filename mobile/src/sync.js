@@ -2,6 +2,7 @@ const NetInfo = require("@react-native-community/netinfo").default;
 const { SUPABASE_URL, PUBLISHABLE_KEY, TABLES } = require("./config");
 const { commitCatalog, getCatalog } = require("./database");
 const incremental=require("./catalog-incremental-sync");
+const Versions=require("./song-versions-core");
 const PAGE_SIZE = 250;
 const REQUEST_TIMEOUT_MS = 30000;
 
@@ -15,7 +16,7 @@ async function networkState() {
 }
 
 // Conserva absolutamente todas las páginas; Supabase puede limitar a 1,000 filas por respuesta.
-async function allRows(table, onBatch, idField="id", optional=false) {
+async function allRows(table, onBatch, idField="id", optional=false,missingValue=[]) {
   let cursor = null;
   const collected = [];
   while (true) {
@@ -40,7 +41,7 @@ async function allRows(table, onBatch, idField="id", optional=false) {
         }
       });
       if (!response.ok) {
-        if(optional && cursor===null && response.status===404){const body=await response.json().catch(()=>null);if(body?.code==="PGRST205"||body?.code==="42P01")return [];}
+        if(optional && cursor===null && response.status===404){const body=await response.json().catch(()=>null);if(body?.code==="PGRST205"||body?.code==="42P01")return missingValue;}
         throw new Error("No se pudo descargar " + table + " (" + response.status + ").");
       }
       rows = await response.json();
@@ -123,16 +124,17 @@ async function performSync({wifiOnly=true,manual=false,forceFull=false,onProgres
    // An old backend may not have the journal yet. Never downgrade an
    // established incremental snapshot, nor fall back on a network error.
    if(error.code!=="CATALOG_RPC_MISSING"||previous.cursor)throw error;
-   return legacySync(onProgress);
+   return legacySync(onProgress,previous.data[Versions.TABLE]);
   }
   const {mode,snapshot}=outcome;
-  if(mode==="unchanged")return {skipped:false,mode,syncedAt:previous.syncedAt,totalSongs:previous.data.songs.length,summary:incremental.songSummary(previous.data.songs,previous.data.songs)};
-  const data={...snapshot.data,songs:require("./studio-catalog").attachArrangements(snapshot.data.songs,snapshot.data.song_studio_arrangements)};
+  const relations=Versions.resolveRows(previous.data[Versions.TABLE],await allRows(Versions.TABLE,null,"id",true,null));
+  if(mode==="unchanged"&&Versions.sameRows(previous.data[Versions.TABLE],relations))return {skipped:false,mode,syncedAt:previous.syncedAt,totalSongs:previous.data.songs.length,summary:incremental.songSummary(previous.data.songs,previous.data.songs)};
+  const data={...snapshot.data,[Versions.TABLE]:relations,songs:require("./studio-catalog").attachArrangements(snapshot.data.songs,snapshot.data.song_studio_arrangements)};
   onProgress?.({index:TABLES.length,total:TABLES.length,table:"Guardando SQLite"});
   const syncedAt=await commitCatalog(data,{epoch:snapshot.epoch,revision:snapshot.revision});
-  return {skipped:false,mode,syncedAt,totalSongs:data.songs.length,summary:incremental.songSummary(previous.data.songs,data.songs)};
+  return {skipped:false,mode:mode==="unchanged"?"delta":mode,syncedAt,totalSongs:data.songs.length,summary:incremental.songSummary(previous.data.songs,data.songs)};
 }
-async function legacySync(onProgress){
+async function legacySync(onProgress,previousRelations){
   const data = {};
   for (let index = 0; index < TABLES.length; index++) {
     const table = TABLES[index];
@@ -145,6 +147,7 @@ async function legacySync(onProgress){
     data.songs=require("./studio-catalog").attachArrangements(data.songs,studio);
   }
   onProgress?.({ index: TABLES.length, total: TABLES.length, table: "Guardando SQLite" });
+  data[Versions.TABLE]=Versions.resolveRows(previousRelations,await allRows(Versions.TABLE,null,"id",true,null));
   const syncedAt = await commitCatalog(data);
   return { skipped: false, syncedAt, totalSongs: data.songs.length };
 }

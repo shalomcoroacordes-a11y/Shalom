@@ -1,4 +1,5 @@
 // Modelo de navegación nativa del mismo catálogo público de SHALOM.
+const {buildFamilies}=require("./song-versions-core");
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const byTitle = (a,b) => String(a.title || a.name || "").localeCompare(String(b.title || b.name || ""), "es");
 const names = rows => (rows||[]).map(item=>item?.name || item?.title).filter(Boolean).join(" · ");
@@ -95,7 +96,7 @@ function buildCatalog(data={}) {
   const rows=childIndex.get(String(parentId||""))||[];
   return type?rows.filter(category=>(normalize(category.song_type)||"general")===normalize(type)):[...rows];
  }
- return {songs,artists:artistRows,categories:categoryRows,albums:albumRows,medleys,repertoires,
+ return {songs,versionsForSong:buildFamilies(songs,data.song_versions),artists:artistRows,categories:categoryRows,albums:albumRows,medleys,repertoires,
   artistMap:artists,categoryMap:categories,albumMap:albums,
   names,normalize,typeLabel,categoryPath,ancestors,children,descendants,
   songsForArtist,songsForCategory,songsForAlbum};

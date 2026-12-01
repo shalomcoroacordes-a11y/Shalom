@@ -5,6 +5,7 @@ const {parseSong,transposeOne}=require("./chords");
 const {projectReaderRows}=require("./reader-notation");
 const {names,safeWebUrl}=require("./catalog");
 const {hasFavorite}=require("./favorites");
+const {optionLabel}=require("./song-versions-core");
 const {capoSelection,collectionCapo,occurrenceKey}=require("./song-capo-core");
 const {clampReaderFont}=require("./score-zoom");
 const {repertoireType}=require("./repertoire-ui");
@@ -142,7 +143,19 @@ function MedleyReader({medley,S,collectionScoreRows,readerFont=15,HOME_IMAGES,la
   );
  }
 
-function SongReader({song,S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues=true,setShowReaderCues,immersiveActive=false,onToggleFullscreen,notationMode="en",renderNotationControl}){
+function SongVersionControl({song,options,onSelect,S,label}){
+ const [expanded,setExpanded]=useState(false);
+ if(options.length<2)return null;
+ const current=options.find(option=>String(option.song.id)===String(song.id));
+ if(!current)return null;
+ return h(View,{style:{gap:5}},
+  h(Pressable,{style:S.multiTextAction,onPress:()=>setExpanded(v=>!v),accessibilityRole:"button",accessibilityLabel:"Seleccionar versión musical",accessibilityState:{expanded}},label(current.label+" ▾",S.multiTextActionLabel)),
+  expanded?h(View,{style:{gap:5}},...options.map(option=>{
+   const selected=String(option.song.id)===String(song.id);
+   return h(Pressable,{key:String(option.song.id),style:{paddingVertical:7},accessibilityRole:"button",accessibilityState:{selected},onPress:()=>{setExpanded(false);if(!selected)onSelect(option.song);}},label((selected?"✓  ":"")+optionLabel(option),selected?S.songReaderToneText:S.multiTextActionLabel),label(option.song.title,S.songReaderArtist));
+  })):null);
+}
+function SongReader({song,versionOptions=[],onSelectVersion,S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues=true,setShowReaderCues,immersiveActive=false,onToggleFullscreen,notationMode="en",renderNotationControl}){
   const [sectionMode,setSectionMode]=useState(false);
   const [sectionIndex,setSectionIndex]=useState(0);
   const [fitMode,setFitMode]=useState("auto");
@@ -171,6 +184,7 @@ function SongReader({song,S,label,type,Chip,capo,transpose,likedIds,toggleLike,r
     h(View,{style:S.songReaderBadges},
      h(View,{style:S.songReaderToneBadge},label(toned,S.songReaderToneText)),
      label("Letra y acordes",S.songReaderHint))),
+   h(SongVersionControl,{song,options:versionOptions,onSelect:onSelectVersion,S,label}),
    h(View,{style:S.songControlsStack},
     h(View,{style:S.songCompactControls},
      h(View,{style:[S.songControlColumn,S.songControlTone]},
