@@ -79,7 +79,7 @@ console.log("Lyric-only record: no invented musical accompaniment, public web an
   react:{createElement:(type,props,...children)=>({type,props,children}),useState:initial=>[initial,()=>{}]},
   "react-native":{View:"View",Text:"Text",Pressable:"Pressable",Image:"Image",Alert:{alert(){}}},
   "./reader-notation":require("../mobile/src/reader-notation"),
-  "./chords":require("../mobile/src/chords"),"./catalog":{names:()=>""},"./favorites":{hasFavorite:()=>false},
+  "./chords":require("../mobile/src/chords"),"./catalog":{names:()=>""},"./favorites":{hasFavorite:()=>false},"./song-versions-core":require("../mobile/src/song-versions-core"),
   "./song-capo-core":{capoSelection:()=>({choices:[{id:"none"}],chosen:{id:"none"},offset:0})},
   "./score-zoom":{clampReaderFont:x=>x},"./repertoire-ui":{},"./studio-collections":require("../mobile/src/studio-collections"),
   "./studio-reader-cues":native,"./section-reader-ui":"SectionReader"
