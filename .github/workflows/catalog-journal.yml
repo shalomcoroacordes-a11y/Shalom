@@ -5,6 +5,7 @@ on:
       - 'docs/catalog-sync/**'
       - 'tests/sql/catalog-journal.sql'
       - 'tests/sql/admin-catalog-manifest.sql'
+      - 'tests/sql/catalog-rollback.sql'
       - 'admin-mobile/src/admin-catalog-plan.js'
       - 'admin-mobile/tests/admin-catalog-plan.test.js'
       - 'tests/catalog-delta-core.cjs'
@@ -49,3 +50,4 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/catalog-journal.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/admin-catalog-manifest.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/catalog-rollback.sql
