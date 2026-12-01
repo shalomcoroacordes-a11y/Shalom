@@ -3,9 +3,9 @@ const {initial,fromServer,draftRecord}=require("./model");
 // A single editor session owns its baseline, pending save and exit confirmation.
 function createEditorController({store,createId,apply,alert,onSaved,onBusy,notice}){
  let current=null,sequence=0,saving=false,confirming=false;
- function begin({owner,table,record,fromDraft,lists,origin}){
-  const form=fromDraft?{...fromDraft.body}:record?fromServer(table,record,lists):initial(table);
-  const editing={id:fromDraft?.id||record?.id||record?.content_key||(table==="site_content"?"new":createId()),expected:fromDraft?.expected_updated||record?.updated_at||null};
+ function begin({owner,table,record,fromDraft,lists,origin,versionForm}){
+  const form=versionForm?{...versionForm}:fromDraft?{...fromDraft.body}:record?fromServer(table,record,lists):initial(table);
+  const editing=versionForm?{id:createId(),expected:null}:{id:fromDraft?.id||record?.id||record?.content_key||(table==="site_content"?"new":createId()),expected:fromDraft?.expected_updated||record?.updated_at||null};
   current={token:++sequence,owner,table,form,editing,origin,baseline:JSON.stringify(form)};
   confirming=false;
   apply({table,form,editing,section:"Datos",tab:"Editor"});

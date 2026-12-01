@@ -29,9 +29,10 @@ function EditorScreen({form,selectedType,section,update,adminBack,setSection,lis
    ):h(View,{style:{gap:12}},available.map(spec=>h(Field,{key:spec[0],spec,form,onChange:update,lists,createId:localId,onOpenCues:openLyricCues}))),
    song&&editing?.expected?h(View,{style:{gap:6}},txt("SHALOM Studio",S.kicker),txt(studioStatus?.id!==editing.id?"Consultando acompañamiento…":studioStatus.error?"No se pudo consultar el estado":studioStatus.draft?(studioStatus.arrangement?"Borrador local · hay una versión publicada":"Borrador local · todavía no publicado"):studioStatus.arrangement?(lyricPublication?(studioStatus.checked?"✓ Indicaciones publicadas · sin acompañamiento":"Indicaciones guardadas en caché · sin conexión"):(studioStatus.checked?"✓ Acompañamiento publicado":"Acompañamiento guardado en caché · sin conexión")):(studioStatus.checked?"Sin acompañamiento publicado":"Sin información local · sin conexión"),S.note),button(studioStatus?.id===editing.id&&hasMusic?"Abrir acompañamiento de guitarra":"Configurar acompañamiento de guitarra",openStudio,"secondary")):null,
    song&&editing?.expected&&!offline&&canPublish(access,"songs")?h(StudioHistory,{key:JSON.stringify([historyOwner,editing.id,editing.expected]),revision:editing.expected,onList:listStudioHistory,onChoose:chooseStudioHistory}):null,
+   song&&form._musical_version?txt("Versión: "+form._musical_version.label+" · Borrador independiente. Publicación pendiente de habilitación segura.",S.note):null,
    h(View,{style:S.divider}),
    h(View,{style:{gap:9}},button(editorSaving?"Guardando…":"Guardar borrador local",()=>saveDraft(false),"secondary",editorSaving),
-    button("Enviar a publicación",()=>saveDraft(true),null,editorSaving||(!canPublish(access,selectedType)&&!offline))),
+    button("Enviar a publicación",()=>saveDraft(true),null,editorSaving||!!form._musical_version||(!canPublish(access,selectedType)&&!offline))),
    txt("Sin internet se guarda localmente. La publicación se confirma solo después de verificar sesión y permisos en Supabase.",S.note)
   );
  }

@@ -54,7 +54,7 @@ function baseRecord(table,form,id) {
 }
 function mainPayload(table,rec){
  const out={...rec};
- if(table==="songs")for(const field of ["category_ids","collaborator_ids","album_id","links","capos"])delete out[field];
+ if(table==="songs")for(const field of ["category_ids","collaborator_ids","album_id","links","capos","_musical_version"])delete out[field];
  if(table==="artists")delete out.featured_song_ids;
  if(table==="contact_messages")return {status:out.status,admin_notes:out.admin_notes};
  return out;
@@ -103,6 +103,12 @@ function draftRecord(selectedType,form,editing,queue=false){
    if(selectedType==="categories")clean.parent_id=clean.parent_id||null;
    if(selectedType==="repertoires")clean.event_date=clean.event_date||null;
    if(selectedType==="songs")clean.category_id=clean.category_ids[0]||null;
+   if(selectedType==="songs"&&form._musical_version!=null){
+    const v=form._musical_version;
+    if(!v||typeof v.parent_song_id!=="string"||!v.parent_song_id||v.parent_song_id===editing.id||typeof v.parent_revision!=="string"||!v.parent_revision||typeof v.label!=="string"||!v.label.trim()||v.label.length>80||editing.expected)throw Error("Borrador de versión musical inválido.");
+    if(queue)throw Error("La publicación atómica de versiones aún no está habilitada. Guarda el borrador local.");
+    clean._musical_version={parent_song_id:v.parent_song_id,parent_revision:v.parent_revision,label:v.label};
+   }
    if(selectedType==="contact_messages")clean.id=editing.id;
    if(selectedType==="home_recommendations")clean.id=editing.id;
    if(selectedType==="site_content")clean.content_key=editing.id==="new"||!editing.id?clean.content_key:editing.id;

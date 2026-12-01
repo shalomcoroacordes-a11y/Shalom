@@ -43,6 +43,7 @@ function createApi(fetcher,auth){
    },undefined,owner);
   }
   if(table==="songs"){
+   if(record._musical_version!=null)throw Error("Publicación atómica de versiones no habilitada. Se conserva el borrador local.");
    const r=relations(record);
    const body={
     p_song:{...mainPayload(table,record)},

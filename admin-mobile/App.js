@@ -177,6 +177,7 @@ function Main(){
   catch(e){if(isActive(token,id))setMessage(e.message);}finally{if(isActive(token,id))setBusy(false);}
  }
  function begin(table,record,fromDraft){editor.begin({owner,table,record,fromDraft,lists,origin:tab});}
+ function beginVersion(record,options){if(!isActive())throw Error("Sesión no disponible.");const versionForm=require("./src/musical-version-draft").prepareVersion(record,lists,options);editor.begin({owner,table:"songs",versionForm,lists,origin:tab});}
  function saveDraft(queue=false){return editor.save(queue);}
  function confirmRemove(type,record){
   if(!isActive()||!effective(access,mapped(type)+".delete"))return Alert.alert("Sin permiso","No puedes eliminar este contenido");
@@ -282,7 +283,7 @@ function Main(){
  }
  useEffect(()=>{if(Platform.OS!=="android")return;const sub=BackHandler.addEventListener("hardwareBackPress",adminBack);return()=>sub.remove()},[session,boot,tab,section,form,search,overrideUser,showRoleEditor,selectedType]);
  function editorPanel(){return h(EditorScreen,{form,selectedType,section,update:editor.update,adminBack,setSection,lists,localId,editing,studioStatus,openStudio:()=>openStudio(false),openLyricCues:()=>openStudio(true),listStudioHistory,chooseStudioHistory,historyOwner:owner,editorSaving,saveDraft,access,offline});}
- function catalogPanel(type){return h(CatalogScreen,{type,lists,search,setSearch,begin,access,offline,confirmRemove});}
+ function catalogPanel(type){return h(CatalogScreen,{type,lists,search,setSearch,begin,beginVersion,access,offline,confirmRemove});}
  async function transitionPending(d){if(!isActive())return;try{const changed=await store.transitionDraft(owner,d,d.status==="queued"?"draft":"queued",null);await reloadDrafts();if(isActive()&&!changed)setMessage("El borrador cambió. Revisa la versión actual.");}catch(e){if(isActive())Alert.alert("No se pudo actualizar",e.message);}}
  async function deletePending(d){if(!isActive())return;try{const removed=await store.completeDraft(owner,d);await reloadDrafts();if(isActive()&&!removed)setMessage("El borrador cambió. Se conservó la versión actual.");}catch(e){if(isActive())Alert.alert("No se pudo borrar",e.message);}}
  function openRepertoires(){setSelectedType("repertoires");setTab("Catálogo");}
