@@ -1,0 +1,37 @@
+name: SHALOM isolated musical version publication
+on:
+  pull_request:
+    paths:
+      - 'sql/SHALOM_MUSICAL_VERSION_PUBLICATION_REVIEW.sql'
+      - 'tests/sql/musical-version-publication.sql'
+      - '.github/workflows/musical-version-publication.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-version-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: shalom_version_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shalom_version_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify musical version transaction in disposable PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: disposable-test-only
+          PGDATABASE: shalom_version_test
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/musical-version-publication.sql
