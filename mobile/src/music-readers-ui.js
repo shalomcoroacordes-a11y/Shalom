@@ -155,7 +155,7 @@ function SongVersionControl({song,options,onSelect,S,label}){
    return h(Pressable,{key:String(option.song.id),style:{paddingVertical:7},accessibilityRole:"button",accessibilityState:{selected},onPress:()=>{setExpanded(false);if(!selected)onSelect(option.song);}},label((selected?"✓  ":"")+optionLabel(option),selected?S.songReaderToneText:S.multiTextActionLabel),label(option.song.title,S.songReaderArtist));
   })):null);
 }
-function SongReader({song,versionOptions=[],onSelectVersion,S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues=true,setShowReaderCues,immersiveActive=false,onToggleFullscreen,notationMode="en",renderNotationControl}){
+function SongReader({song,versionOptions=[],onSelectVersion,relatedOptions=[],onOpenRelated,S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues=true,setShowReaderCues,immersiveActive=false,onToggleFullscreen,notationMode="en",renderNotationControl}){
   const [sectionMode,setSectionMode]=useState(false);
   const [sectionIndex,setSectionIndex]=useState(0);
   const [fitMode,setFitMode]=useState("auto");
@@ -185,6 +185,7 @@ function SongReader({song,versionOptions=[],onSelectVersion,S,label,type,Chip,ca
      h(View,{style:S.songReaderToneBadge},label(toned,S.songReaderToneText)),
      label("Letra y acordes",S.songReaderHint))),
    h(SongVersionControl,{song,options:versionOptions,onSelect:onSelectVersion,S,label}),
+   !immersiveActive&&relatedOptions.length?h(View,{style:{gap:5}},label("Cantos relacionados",S.songReaderHint),...relatedOptions.map((item,i)=>h(Pressable,{key:String(item.song.id)+":"+i,accessibilityRole:"button",onPress:()=>onOpenRelated?.(item.song)},label(item.song.title,S.multiTextActionLabel),label(item.label,S.songReaderHint)))):null,
    h(View,{style:S.songControlsStack},
     h(View,{style:S.songCompactControls},
      h(View,{style:[S.songControlColumn,S.songControlTone]},

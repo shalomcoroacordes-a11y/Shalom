@@ -320,7 +320,7 @@ function AppScreen() {
   return h(SettingsScreen,{S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,fullSync,syncSummary,progress,error,goTab,openWeb,renderNotationControl});
  }
  function renderHome(){return h(HomeScreen,{S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error});}
- function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId});}
+ function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong:model.versionsForSong});}
  function renderArtists(){return h(ArtistsScreen,{S,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,filteredArtists,query,setQuery,setCountLimit,libraryFiltersVisible,setLibraryFiltersVisible,artistTypeFilter,setArtistTypeFilter,countLimit,model,openDetail});}
  function renderCategories(){return h(CategoriesScreen,{S,label,type,SectionHero,SectionFilterBar,SectionSearch,SectionListCard,SectionEmpty,model,folderId,folderType,query,setFolderType,setFolderId,setQuery,sectionSearchOpen,selectSong});}
  function renderMore(){
@@ -468,7 +468,7 @@ function AppScreen() {
   if(result.added)savePersonal(result.store,{notice:"Agregado a tu "+({misa:"misa",popurri:"popurrí",repertorio:"repertorio"}[kind]||"colección")+" personal"});
   return result;
  }
- function renderSongDetail(song){return h(SongReader,{key:String(song.id),song,versionOptions:model.versionsForSong(song.id),onSelectVersion:next=>{setDetail({...detail,id:next.id});rememberRead({type:"song",id:next.id});setTranspose(0);setCapo("none");setCapoExpanded(false);},S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues,setShowReaderCues,immersiveActive,onToggleFullscreen:toggleFullscreen,notationMode,renderNotationControl});}
+ function renderSongDetail(song){return h(SongReader,{key:String(song.id),song,versionOptions:model.versionsForSong(song.id),relatedOptions:model.relatedForSong(song.id),onOpenRelated:selectSong,onSelectVersion:next=>{setDetail({...detail,id:next.id});rememberRead({type:"song",id:next.id});setTranspose(0);setCapo("none");setCapoExpanded(false);},S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues,setShowReaderCues,immersiveActive,onToggleFullscreen:toggleFullscreen,notationMode,renderNotationControl});}
  function renderRequest(){
   return h(RequestScreen,{
    styles:S,online:network.online,sending,

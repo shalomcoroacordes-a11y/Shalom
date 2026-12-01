@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict");
+const {buildCatalog}=require("../src/catalog");
+const {groupLibrary}=require("../src/song-versions-core");
+const {filterSongs,searchHomeSongs}=require("../src/library-selectors");
+const model=buildCatalog({songs:[{id:"a",title:"Gloria a Dios",lyrics:"Gloria al Padre"},{id:"b",title:"Gloria en el cielo",lyrics:"Gloria al Padre"},{id:"c",title:"Cantemos",lyrics:"Gloria al Padre y cantemos"},{id:"d",title:"Otro canto"}],song_versions:[{id:"1",parent_song_id:"a",version_song_id:"b",label:"Coral"},{id:"2",parent_song_id:"a",version_song_id:"c",relation_kind:"contains_fragment"},{id:"3",parent_song_id:"c",version_song_id:"d",relation_kind:"related"}]});
+assert.deepEqual(model.versionsForSong("a").map(x=>x.song.id),["a","b"]);
+assert.deepEqual(model.versionsForSong("c"),[]);
+assert.equal(model.relatedForSong("a")[0].song.id,"c");
+assert.equal(model.relatedForSong("c").length,2);
+assert.equal(groupLibrary(model.songs,model.versionsForSong).length,3);
+assert.equal(groupLibrary(model.songs,model.versionsForSong).find(x=>x.song.id==="a").count,2);
+assert.deepEqual(filterSongs(model,{query:"en el cielo"}).map(x=>x.id),["b"]);
+assert.deepEqual(searchHomeSongs(model,"Coral").map(x=>x.id),["b"]);
+assert.equal(filterSongs(model,{query:"Gloria al Padre"}).length,3);
+console.log("Different titles remain searchable; fragment links never merge distinct works.");

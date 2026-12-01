@@ -28,14 +28,14 @@
     while (frontier.length) {
       const batch = frontier.splice(0, 40);
       const results = await Promise.all(["parent_song_id", "version_song_id"].map((column) =>
-        db.from("song_versions").select("id,parent_song_id,version_song_id,label,notes,sort_order")
+        db.from("song_versions").select("*")
           .in(column, batch).limit(familyLimit + 1)
       ));
       for (const result of results) {
         if (result.error) throw result.error;
         if ((result.data || []).length > familyLimit) throw new Error("Version family exceeds limit");
         for (const edge of result.data || []) {
-          if (!edge.parent_song_id || !edge.version_song_id) continue;
+          if (!edge.parent_song_id || !edge.version_song_id || (edge.relation_kind!=null&&edge.relation_kind!=="version")) continue;
           edges.set(String(edge.id), edge);
           for (const key of [edge.parent_song_id, edge.version_song_id].map(String)) {
             if (ids.has(key)) continue;

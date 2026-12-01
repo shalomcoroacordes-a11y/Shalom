@@ -6,6 +6,7 @@ function favoriteSongs(model,likedSet){
  return model.songs.filter(song=>likedSet.has(String(song.id)));
 }
 
+const versionLabel=(model,song)=>model.versionsForSong?.(song.id).find(x=>String(x.song.id)===String(song.id))?.label||"";
 function filterSongs(model,{query="",typeFilter="",categoryId="",onlyLiked=false,likedSet=new Set()}={}){
  const term=normalize(String(query??"").trim());
  // Evita recorrer el arbol de categorias una vez por cada canto.
@@ -16,7 +17,7 @@ function filterSongs(model,{query="",typeFilter="",categoryId="",onlyLiked=false
   if(descendants&&!song._categories.some(c=>descendants.has(String(c.id))))return false;
   if(!term)return true;
   return matchesSearch([song.title,song.tone,song.lyrics,
-   names(song._artists),names(song._categories)],term);
+   names(song._artists),names(song._categories),versionLabel(model,song)],term);
  });
 }
 
@@ -29,7 +30,7 @@ function filterArtists(model,{query="",type=""}={}){
 function searchHomeSongs(model,query="",limit=6){
  const term=normalize(String(query??"").trim());
  if(!term)return [];
- const matches=song=>matchesSearch([song.title,song.lyrics,names(song._artists),names(song._categories)],term);
+ const matches=song=>matchesSearch([song.title,song.lyrics,names(song._artists),names(song._categories),versionLabel(model,song)],term);
  // Home shows only a small preview; stop once it is complete.
  // Preserve Array.slice semantics for nonstandard limits used by callers.
  if(!Number.isInteger(limit)||limit<0)return model.songs.filter(matches).slice(0,limit);

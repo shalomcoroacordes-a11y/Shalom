@@ -38,14 +38,15 @@ function LibraryChipRow({options,value,onChange}){
    style:[S.chip,code===value&&S.chipSelected]},
    txt(name,[S.chipText,code===value&&S.chipSelectedText]))));
 }
-function LibrarySongRow({icons={},song,artistName,tone,liked,onOpen,onLike,onOptions}){
+function LibrarySongRow({icons={},song,artistName,tone,liked,onOpen,onLike,onOptions,versionCount=1,versionName=""}){
  const stop=(e,callback)=>{e?.stopPropagation?.();callback()};
  return h(Pressable,{style:S.songRow,onPress:onOpen,accessibilityRole:"button",
   accessibilityLabel:"Abrir "+(song.title||"Canto")},
   h(InitialCover,{title:song.title,size:57}),
   h(View,{style:{flex:1,minWidth:0}},
    h(Text,{style:S.songTitle,numberOfLines:2},song.title||"Sin título"),
-   h(Text,{style:S.songMeta,numberOfLines:1},[artistName,tone?"Tono "+tone:""].filter(Boolean).join(" · ")||"SHALOM")),
+   h(Text,{style:S.songMeta,numberOfLines:1},[artistName,versionName,tone?"Tono "+tone:""].filter(Boolean).join(" · ")||"SHALOM"),
+   versionCount>1?h(Text,{style:[S.songMeta,{color:T.green}]},versionCount+" versiones"):null),
   h(MotionPressable,{onPress:e=>stop(e,onLike),style:S.smallTouch,
    accessibilityRole:"button",accessibilityLabel:liked?"Quitar de Mis me gusta":"Agregar a Mis me gusta"},
    h(MotionHeart,{liked,source:icons[liked?"heart-filled":"heart"],style:{width:ICON,height:ICON,tintColor:liked?T.green:T.sub},resizeMode:"contain"})),
