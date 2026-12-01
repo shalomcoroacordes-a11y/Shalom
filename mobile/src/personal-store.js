@@ -27,4 +27,17 @@ function updateOccurrenceCues(store,target,song,expectedLyrics,expectedOverride,
   const copy={...p};if(next)copy.cueOverride=next;else delete copy.cueOverride;return copy;
  })}));
 }
-module.exports=Object.freeze({updateCollection,updateComposition,reorderParts,updateOccurrenceCues});
+// Each occurrence already persists an independent song ID. Switching an
+// arrangement therefore needs no new share format or collection migration.
+function changeOccurrenceVersion(part,targetId,options){
+ const id=String(targetId||"");
+ if(id===String(part.songId))return part;
+ if(!Array.isArray(options)||!options.some(x=>String(x.song.id)===String(part.songId))||!options.some(x=>String(x.song.id)===id))throw Error("La versión no está disponible para este canto.");
+ const next={...part,songId:id,sectionIndex:null,sectionTitle:"",shift:0};
+ for(const key of ["capoId","fragmentLyrics","fragmentTitle","cueOverride"])delete next[key];
+ return next;
+}
+function hasVersionCustomizations(part){
+ return part.sectionIndex!=null||part.fragmentLyrics!=null||part.cueOverride!=null||Boolean(part.shift)||(part.capoId!=null&&part.capoId!=="none");
+}
+module.exports=Object.freeze({updateCollection,updateComposition,reorderParts,updateOccurrenceCues,changeOccurrenceVersion,hasVersionCustomizations});
