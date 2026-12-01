@@ -106,7 +106,6 @@ function draftRecord(selectedType,form,editing,queue=false){
    if(selectedType==="songs"&&form._musical_version!=null){
     const v=form._musical_version;
     if(!v||typeof v.parent_song_id!=="string"||!v.parent_song_id||v.parent_song_id===editing.id||typeof v.parent_revision!=="string"||!v.parent_revision||typeof v.label!=="string"||!v.label.trim()||v.label.length>80||editing.expected)throw Error("Borrador de versión musical inválido.");
-    if(queue)throw Error("La publicación atómica de versiones aún no está habilitada. Guarda el borrador local.");
     clean._musical_version={parent_song_id:v.parent_song_id,parent_revision:v.parent_revision,label:v.label};
    }
    if(selectedType==="contact_messages")clean.id=editing.id;

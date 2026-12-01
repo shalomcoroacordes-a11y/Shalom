@@ -14,7 +14,7 @@ function PendingScreen({busy,offline,sendQueue,drafts,begin,onTransition,onDelet
     txt(TITLES[d.type]||d.type,S.itemSub),d.error?txt(d.error,S.error):null,
     h(View,{style:S.row},
      button("Editar",()=>begin(d.type,null,d),"secondary"),
-     button(d.status==="queued"?"Volver a borrador":"Enviar",()=>onTransition(d),"secondary",!!d.body?._musical_version),
+     button(d.status==="queued"?"Volver a borrador":"Enviar",()=>onTransition(d),"secondary",false),
      button("Borrar",()=>Alert.alert("Eliminar borrador local","No podrás recuperar los cambios sin publicar.",[
       {text:"Cancelar"},{text:"Eliminar",style:"destructive",onPress:()=>onDelete(d)}
      ]),"danger")))),

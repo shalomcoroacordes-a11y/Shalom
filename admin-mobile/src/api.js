@@ -43,7 +43,6 @@ function createApi(fetcher,auth){
    },undefined,owner);
   }
   if(table==="songs"){
-   if(record._musical_version!=null)throw Error("Publicación atómica de versiones no habilitada. Se conserva el borrador local.");
    const r=relations(record);
    const body={
     p_song:{...mainPayload(table,record)},
@@ -51,6 +50,20 @@ function createApi(fetcher,auth){
     p_links:r.song_links,p_capos:r.song_capo_versions,
     p_expected:expected||null
    };
+   if(record._musical_version!=null){
+    const v=record._musical_version;
+    if(expected||!v.parent_song_id||v.parent_song_id===id||!v.parent_revision||typeof v.label!=="string"||!v.label.trim()||v.label.length>80||!owner)throw Error("Borrador de versión musical inválido.");
+    const {p_expected,...payload}=body;
+    let confirmed;
+    try{
+     confirmed=await raw("/rest/v1/rpc/admin_publish_musical_version","POST",{...payload,p_parent_id:v.parent_song_id,p_parent_revision:v.parent_revision,p_label:v.label.trim()},undefined,owner);
+    }catch(error){
+     if(["PGRST202","42883"].includes(error.code))throw Error("El servidor aún no admite la publicación atómica de versiones. Tu borrador sigue guardado.");
+     throw error;
+    }
+    if(confirmed?.id!==id||confirmed.parent_song_id!==v.parent_song_id||!confirmed.relation_id||!confirmed.updated_at)throw Error("No se confirmó la publicación completa. Conserva el borrador y comprueba el catálogo antes de reintentar.");
+    return confirmed;
+   }
    if(!expected)return raw("/rest/v1/rpc/admin_publish_song","POST",body,undefined,owner);
    const previous=await find("songs",id,owner);
    if(!previous||previous.updated_at!==expected)throw positionPublication.conflict();

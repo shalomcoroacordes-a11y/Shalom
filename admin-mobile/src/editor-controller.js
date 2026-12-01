@@ -6,7 +6,7 @@ function createEditorController({store,createId,apply,alert,onSaved,onBusy,notic
  function begin({owner,table,record,fromDraft,lists,origin,versionForm}){
   const form=versionForm?{...versionForm}:fromDraft?{...fromDraft.body}:record?fromServer(table,record,lists):initial(table);
   const editing=versionForm?{id:createId(),expected:null}:{id:fromDraft?.id||record?.id||record?.content_key||(table==="site_content"?"new":createId()),expected:fromDraft?.expected_updated||record?.updated_at||null};
-  current={token:++sequence,owner,table,form,editing,origin,baseline:JSON.stringify(form)};
+  current={token:++sequence,owner,table,form,editing,origin,baseline:versionForm?null:JSON.stringify(form)};
   confirming=false;
   apply({table,form,editing,section:"Datos",tab:"Editor"});
  }
