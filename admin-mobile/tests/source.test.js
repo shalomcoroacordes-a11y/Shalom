@@ -80,5 +80,7 @@ assert.match(scorePreview,/message\.type==="lyric-selected"/);
 assert.match(editorScreen,/Colaboradores/);
 assert.match(scorePreview,/scoreHtml\(notation\.displayRows\(sourceRows\(value\)\.map\(entry=>entry\.row\),notationMode,musicalKey\),current\.font,\{scrollDocument:true,mode:current\.fitWidth\?"width":"manual"\},scoreAssets\)/);
 assert.match(scorePreview,/interactive\?editorDocument\(html\):html/);
-assert.match(scorePreview,/onLoadEnd:\(\)=>web\.current\?\.injectJavaScript\(positionScript\)/);
+assert.match(scorePreview,/onLoadEnd:\(\)=>\{if\(latestSource\.current===source\)web\.current\?\.injectJavaScript\(positionScript\);\}/);
+assert.match(scorePreview,/if\(latestSource\.current!==source\)return;/);
+assert.match(scorePreview,/onRenderProcessGone:fail/);
 assert.doesNotMatch(editorScreen,/renderLines\(/);
