@@ -11,14 +11,14 @@ function PositionEditor({value,font,fitWidth,viewRevision,onZoom,onChange,embedd
  const [pending,setPending]=React.useState(null),[error,setError]=React.useState("");
  const [undo,setUndo]=React.useState(null),[symbol,setSymbol]=React.useState("");
  const [selection,setSelection]=React.useState(null),[ready,setReady]=React.useState(false),[attempt,setAttempt]=React.useState(0);
- React.useEffect(()=>{if(ready)return;const timeout=setTimeout(()=>{setReady("timeout");setError("No se conectaron los controles del editor. Pulsa Reintentar.");},4500);return()=>clearTimeout(timeout);},[ready,attempt]);
+ React.useEffect(()=>{if(ready)return;const timeout=setTimeout(()=>{setReady("timeout");setError("No se conectaron los controles del editor. Pulsa Reintentar.");},7000);return()=>clearTimeout(timeout);},[ready,attempt]);
  const active=pending?.before===value?pending:null;
  const chosen=selection?.source===value?selection:null;
  const isChord=chosen?.type==="chord-selected";
  const hasKey=notation.hasKey(musicalKey),mode=notationMode==="roman"&&!hasKey?"en":notationMode;
  function switchMode(next){if(active||next===mode||next==="roman"&&!hasKey)return;setSelection(null);setSymbol("");setError("");setReady(false);onNotationChange?.(next);}
  React.useEffect(()=>{setSelection(null);setSymbol("");},[mode,musicalKey]);
- function select(message){setSelection({...message,source:value});setSymbol(message.chord||"");setError("");}
+ function select(message){setReady(true);setSelection({...message,source:value});setSymbol(message.chord||"");setError("");}
  function propose(message){
   if(active)return;
   try{

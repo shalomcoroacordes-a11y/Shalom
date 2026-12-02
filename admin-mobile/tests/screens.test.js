@@ -46,3 +46,9 @@ tree=Users({access:{owner:false}});assert.ok(nodes(tree).some(n=>n.props.text?.i
 tree=Users({access,showRoleEditor:false,setShowRoleEditor:noop,roles:[{id:"r",name:"Rol",permissions:[]}],profiles:[{user_id:"u",email:"user@example.test"}],blockedUsers:[],assigned:{u:[]},overrides:{u:{}},inviteRoles:[],trash:[],onToggleRole:(...args)=>calls.push(args),onBlock:id=>calls.push(["block",id]),onUnblock:noop,onRestore:noop});
 const chips=nodes(tree).filter(n=>n.type==="chips");chips.at(-1).props.action("r");find(tree,"button","Bloquear acceso").action();dialog[2][1].onPress();assert.deepEqual(calls.splice(0),[["u","r"],["block","u"]]);
 console.log("Admin screens: catalog type, editor fields, pending confirmation, home navigation and user callbacks verified.");
+
+for(const [status,label] of [["draft","Borrador"],["queued","En cola"],["error","Error de envío"],["conflict","Conflicto"]]){
+ const pending=Pending({busy:false,offline:true,sendQueue:noop,drafts:[{...draft,status}],begin:noop,onTransition:noop,onDelete:noop});
+ assert.ok(nodes(pending).some(n=>n.props.text===label));
+ assert.ok(!nodes(pending).some(n=>n.props.text===status.toUpperCase()));
+}

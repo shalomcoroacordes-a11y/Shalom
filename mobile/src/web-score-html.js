@@ -100,8 +100,10 @@ function scoreHtml(rows,fontSize=15,fit={},assets=null){
   'var zoom='+size+';var reportedZoom=zoom;var startZoom=zoom;var startDistance=0;var pinching=false;',
   'function clampZoom(v){return Math.min('+MAX_READER_FONT+',Math.max('+MIN_READER_FONT+',Math.round(v*10)/10));}',
   'var fitMode='+JSON.stringify(fitMode)+';var fitHeight='+fitHeight+';',
-  'var chooseFitFont='+chooseFitFont.toString()+';',
-  'var wrapScoreColumns='+wrapScoreColumns.toString()+';',
+  // Native release builds (Hermes) cannot reliably serialize function bodies.
+  // The build bundles the canonical browser helpers as literal source. The
+  // no-assets branch exists for Node/browser tests and legacy markup.
+  assets?.documentHelpers||('var chooseFitFont='+chooseFitFont.toString()+';var wrapScoreColumns='+wrapScoreColumns.toString()+';'),
   'var originalMarkup=lyrics?lyrics.innerHTML:"";var wrapped=false;',
   'function restoreRows(){if(!wrapped)return;lyrics.innerHTML=originalMarkup;lyrics.classList.remove("score-wrapped");wrapped=false;}',
   'function fitsWidth(){var width=Math.min(target.clientWidth,document.documentElement.clientWidth||target.clientWidth);return target.scrollWidth<=width+1&&lyrics.getBoundingClientRect().width<=width+0.5;}',
