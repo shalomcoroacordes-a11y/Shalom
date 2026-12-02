@@ -94,3 +94,38 @@ end;
 $test$;
 rollback;
 \echo 'Atomic song trash: Studio roundtrip, alternative versions, permission gates, rollback and legacy native snapshot passed.'
+
+-- Exercise the same restore function after introducing typed links. Keep the
+-- old-schema tests above, then verify legacy JSON against the evolved row type.
+alter table public.song_versions add column relation_kind text not null default 'version' check(relation_kind in ('version','related','contains_fragment'));
+begin;
+select set_config('test.actor','00000000-0000-4000-8000-000000000001',true);
+select set_config('test.can_delete','yes',true);
+select set_config('test.owner','yes',true);
+do $typed$
+declare
+ target_id uuid:='20000000-0000-4000-8000-000000000001';
+ other_id uuid:='20000000-0000-4000-8000-000000000002';
+ third_id uuid:='20000000-0000-4000-8000-000000000003';
+ trash_id uuid; saved jsonb;
+begin
+ insert into public.songs values(target_id,'Source',now()),(other_id,'Fragment',now()),(third_id,'Version',now());
+ insert into public.song_versions(id,parent_song_id,version_song_id,relation_kind) values(gen_random_uuid(),target_id,other_id,'contains_fragment'),(gen_random_uuid(),target_id,third_id,'version');
+ perform public.admin_delete_song_complete(target_id);
+ select id,snapshot into trash_id,saved from public.admin_trash where original_id=target_id;
+ update public.admin_trash set snapshot=jsonb_set(saved,'{song_versions}',(select jsonb_agg(case when r->>'relation_kind'='version' then r-'relation_kind' else r end) from jsonb_array_elements(saved->'song_versions') r)) where id=trash_id;
+ perform public.admin_restore_song_complete(trash_id);
+ if not exists(select 1 from public.song_versions where parent_song_id=target_id and version_song_id=other_id and relation_kind='contains_fragment') then raise exception 'typed fragment lost';end if;
+ if not exists(select 1 from public.song_versions where parent_song_id=target_id and version_song_id=third_id and relation_kind='version') then raise exception 'legacy default missing';end if;
+ perform public.admin_delete_song_complete(target_id);
+ select id,snapshot into trash_id,saved from public.admin_trash where original_id=target_id;
+ update public.admin_trash set snapshot=jsonb_set(saved,'{song_versions,0,relation_kind}','"unknown"') where id=trash_id;
+ begin
+  perform public.admin_restore_song_complete(trash_id);
+  raise exception 'expected invalid type rejection';
+ exception when others then if sqlerrm not like 'Respaldo de relaciones musicales inválido%' then raise;end if;end;
+ if exists(select 1 from public.songs where id=target_id) or not exists(select 1 from public.admin_trash where id=trash_id) then raise exception 'unsafe restore';end if;
+end
+$typed$;
+rollback;
+\echo 'Typed relationships: fragment round trip, legacy default and atomic invalid-type rejection.'

@@ -6,7 +6,7 @@ const styles=new Proxy({},{get:(_,key)=>String(key)});
 const controls={txt:(text)=>h("text",{text}),heading:(text)=>h("text",{text}),button:(text,action,kind,disabled)=>h("button",{text,action,disabled:!!disabled}),input:(text,value,action)=>h("input",{text,value,action}),wrapChips:(choices,selected,action)=>h("chips",{choices,selected,action}),itemRow:(text,sub,action)=>h("row",{text,sub,action})};
 let dialog;
 const native={View:"View",Text:"Text",ScrollView:"ScrollView",Alert:{alert:(...args)=>{dialog=args}}};
-const modules={"react":{createElement:h},"react-native":native,"../styles":{S:styles,C:styles},"../model":model,"../permissions":permissions,"../components/ScorePreview":"ScorePreview","../components/Controls":controls,"../components/EditorFields":{Field:"Field"},"../trash-format":require("../src/trash-format"),"./StudioHistory":"StudioHistory"};
+const modules={"react":{createElement:h,useState:value=>[value,()=>{}]},"react-native":native,"../styles":{S:styles,C:styles},"../model":model,"../permissions":permissions,"../components/ScorePreview":"ScorePreview","../components/Controls":controls,"../components/EditorFields":{Field:"Field"},"../trash-format":require("../src/trash-format"),"./StudioHistory":"StudioHistory","./SongRelationsScreen":"SongRelationsScreen"};
 function load(name){const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(root,"screens",name+".js"),"utf8"),{module,require:id=>{assert.ok(modules[id],"Unexpected dependency "+id);return modules[id]}});return module.exports;}
 function nodes(value){if(Array.isArray(value))return value.flatMap(nodes);if(!value||typeof value!=="object")return [];return [value,...nodes(value.children)];}
 function find(tree,type,text){const result=nodes(tree).find(n=>n.type===type&&n.props.text===text);assert.ok(result,type+" "+text);return result.props;}
@@ -27,6 +27,7 @@ tree=Editor({...editorProps,editorSaving:true});assert.equal(find(tree,"button",
 const listHistory=()=>calls.push(["history-list"]),chooseHistory=(...args)=>calls.push(["history-choose",...args]);
 const lyricOnlyTree=Editor({...editorProps,editing:{id:"song-id",expected:"r2"},studioStatus:{id:"song-id",checked:true,arrangement:{v:1,k:"lyrics",j:[]}}});assert.ok(nodes(lyricOnlyTree).some(n=>n.type==="text"&&n.value==="✓ Indicaciones publicadas · sin acompañamiento")||JSON.stringify(lyricOnlyTree).includes("✓ Indicaciones publicadas · sin acompañamiento"));assert.ok(find(lyricOnlyTree,"button","Configurar acompañamiento de guitarra"));
 const historyProps={...editorProps,editing:{id:"song-id",expected:"r2"},historyOwner:"owner",listStudioHistory:listHistory,chooseStudioHistory:chooseHistory};
+const relationView=nodes(Editor({...historyProps,section:"Versiones",relationService:{}})).find(n=>n.type==="SongRelationsScreen");assert.ok(relationView);assert.equal(relationView.props.songId,"song-id");assert.equal(relationView.props.canWrite,true);
 const history=nodes(Editor(historyProps)).find(n=>n.type==="StudioHistory");
 assert.ok(history);assert.equal(history.props.revision,"r2");assert.equal(history.props.key,JSON.stringify(["owner","song-id","r2"]));
 history.props.onList();history.props.onChoose("revision",false);assert.deepEqual(calls.splice(0),[["history-list"],["history-choose","revision",false]]);
@@ -45,3 +46,9 @@ tree=Users({access:{owner:false}});assert.ok(nodes(tree).some(n=>n.props.text?.i
 tree=Users({access,showRoleEditor:false,setShowRoleEditor:noop,roles:[{id:"r",name:"Rol",permissions:[]}],profiles:[{user_id:"u",email:"user@example.test"}],blockedUsers:[],assigned:{u:[]},overrides:{u:{}},inviteRoles:[],trash:[],onToggleRole:(...args)=>calls.push(args),onBlock:id=>calls.push(["block",id]),onUnblock:noop,onRestore:noop});
 const chips=nodes(tree).filter(n=>n.type==="chips");chips.at(-1).props.action("r");find(tree,"button","Bloquear acceso").action();dialog[2][1].onPress();assert.deepEqual(calls.splice(0),[["u","r"],["block","u"]]);
 console.log("Admin screens: catalog type, editor fields, pending confirmation, home navigation and user callbacks verified.");
+
+for(const [status,label] of [["draft","Borrador"],["queued","En cola"],["error","Error de envío"],["conflict","Conflicto"]]){
+ const pending=Pending({busy:false,offline:true,sendQueue:noop,drafts:[{...draft,status}],begin:noop,onTransition:noop,onDelete:noop});
+ assert.ok(nodes(pending).some(n=>n.props.text===label));
+ assert.ok(!nodes(pending).some(n=>n.props.text===status.toUpperCase()));
+}

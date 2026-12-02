@@ -3,7 +3,7 @@
  const db=window.supabaseClient,R=window.ShalomRepertoires;
  const state={root:null,songs:[],rows:[],active:R.blank(),search:"",message:"",loading:false,saving:false,deleting:false,ready:false,baseline:null};
  const $=selector=>state.root?.querySelector(selector);
- const esc=R.html;
+ const esc=R.html,Selection=window.ShalomCollectionSongSelection;
  const songBy=id=>state.songs.find(s=>String(s.id)===String(id));
  const notice=(s,bad=false)=>{state.message=s;const el=$("#repertoireNotice");if(el){el.textContent=s;el.style.color=bad?"#ffb4b4":"";}};
  function capture(){
@@ -23,11 +23,8 @@
    const i=Number(el.dataset.itemNotes);if(d.items[i])d.items[i].notes=el.value;
   });
  }
- function songOptions(){
-  const q=state.search.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  return state.songs.filter(s=>(String(s.title||"")+" "+String(s.tone||"")).toLowerCase()
-   .normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(q)).slice(0,100);
- }
+ function songOptions(){return state.songs.filter(s=>Selection.matches(s,state.search)).slice(0,100);}
+ function songOption(s){return '<option value="'+esc(s.id)+'">'+esc(s.title)+' · '+esc(Selection.summary(s))+'</option>';}
  function render(){
   const d=state.active;
   const items=d.items.map((item,i)=>{
@@ -65,9 +62,9 @@
     '<label class="rep-published"><input id="repPublic" type="checkbox" '+(d.is_published?"checked":"")+'> Publicar para que los integrantes puedan verlo</label><p class="admin-note">Las misas y los ensayos publicados aparecerán en Inicio &gt; Hoy en SHALOM cuando los integrantes actualicen el cancionero. La fecha determina si es de hoy o próxima.</p>'+
     '<h3>Cantos del repertorio ('+d.items.length+')</h3><div class="rep-parts">'+
      (items||'<p class="admin-note">Agrega cantos en el orden en que se interpretarán.</p>')+'</div>'+
-    '<div class="rep-select-row"><label>Buscar canto<input type="search" id="repSongSearch" value="'+esc(state.search)+'" placeholder="Filtrar por título o tono"></label>'+
+    '<div class="rep-select-row"><label>Buscar canto<input type="search" id="repSongSearch" value="'+esc(state.search)+'" placeholder="Título, artista, tono o capo"></label>'+
     '<label>Seleccionar<select id="repSongSelect">'+
-     songOptions().map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+' · '+esc(s.tone||"Sin tono")+'</option>').join("")+
+     songOptions().map(songOption).join("")+
     '</select></label><button class="song-btn secondary" id="repAddSong" type="button">+ Agregar canto</button></div>'+
     '<div class="rep-actions"><button class="song-btn" type="submit" '+(state.saving?"disabled":"")+'>'+(state.saving?"Guardando…":"Guardar repertorio")+'</button>'+
      (d.id?'<button type="button" class="song-btn secondary" id="repDelete" '+(state.saving||state.deleting?"disabled":"")+'>Eliminar</button>':"")+'</div>'+
@@ -103,7 +100,7 @@
   $("#repSongSearch")?.addEventListener("input",e=>{
    state.search=e.target.value;
    const select=$("#repSongSelect");
-   if(select)select.innerHTML=songOptions().map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+'</option>').join("");
+   if(select)select.innerHTML=songOptions().map(songOption).join("");
   });
   $("#repAddSong")?.addEventListener("click",()=>{
    if(busy())return;

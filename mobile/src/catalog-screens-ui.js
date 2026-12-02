@@ -6,8 +6,10 @@ const {matchesSearch}=require("./navigation-core");
 const {filterRepertoires}=require("./repertoire-ui");
 const {InitialCover}=require("./visual-ui");
 const {LibraryHero,LibrarySearch,LibraryChipRow,LibrarySongRow,LibraryArtistCard}=require("./library-ui");
+const {groupLibrary}=require("./song-versions-core");
 const SONG_TYPES=[["","Todos"],["catolico","Católico"],["cristiano","Cristiano"],["mixto","Mixto"],["general","General"]];
-function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId}){
+function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong=()=>[],openVersionFamily}){
+  const rows=!query.trim()&&!onlyLiked?groupLibrary(eligible,versionsForSong):eligible.map(song=>({song,count:1,artists:""}));
   const chosen=onlyLiked?"liked":typeFilter||"all";
   const options=[["all","Todos"],["catolico","Católicos"],
    ["cristiano","Cristianos"],["liked","Mis me gusta"]];
@@ -19,7 +21,7 @@ function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFil
   };
   const searchValue=h(View,{style:S.cantosSearch},
    label("⌕",S.cantosSearchIcon),
-   h(TextInput,{value:query,onChangeText:value=>{setQuery(value);setCountLimit(80);},
+   h(TextInput,{value:query,onChangeText:value=>{setQuery(value);setCountLimit(80);if(value.trim())setSongLibraryOpen(true);},
     style:S.cantosSearchInput,placeholder:"Buscar letras, acordes y títulos",
     placeholderTextColor:C.muted,returnKeyType:"search",autoCorrect:false,
     accessibilityLabel:"Buscar letras, acordes y títulos",
@@ -58,18 +60,36 @@ function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFil
     h(View,{style:S.libraryTitleRow},
      label(onlyLiked?"Mis me gusta":typeFilter==="catolico"?"Cantos católicos":
       typeFilter==="cristiano"?"Cantos cristianos":"Todos los cantos",S.librarySectionTitle),
-     label(eligible.length+" "+(eligible.length===1?"canto":"cantos"),S.libraryCount)),
+     label(rows.length+" "+(rows.length===1?"canto":"cantos"),S.libraryCount)),
     h(View,{style:S.libraryList},
-     ...eligible.slice(0,countLimit).map(song=>h(LibrarySongRow,{icons,key:song.id,song,
-      artistName:names(song._artists)||type(song.song_type),tone:song.tone,
-      liked:likedSet.has(String(song.id)),onOpen:()=>selectSong(song),
+     ...rows.slice(0,countLimit).map(({song,count,artists,ids})=>h(LibrarySongRow,{icons,key:song.id,song,
+      artistName:artists||names(song._artists)||type(song.song_type),tone:count>1?"":song.tone,versionCount:count,versionName:count===1?versionsForSong(song.id).find(x=>String(x.song.id)===String(song.id))?.label:"",
+      liked:likedSet.has(String(song.id)),onOpen:()=>count>1&&openVersionFamily?openVersionFamily(song,ids):selectSong(song),
       onLike:()=>toggleLike(song.id),onOptions:()=>setActionSongId(String(song.id))})),
-     eligible.length>countLimit?h(Btn,{text:"Mostrar más cantos",secondary:true,
+     rows.length>countLimit?h(Btn,{text:"Mostrar más cantos",secondary:true,
       onPress:()=>setCountLimit(v=>v+80)}):null,
      !eligible.length?h(SectionEmpty,{message:copy?.syncedAt?
       "No hay cantos que coincidan con tu búsqueda.":"Descarga la biblioteca para ver los cantos."}):null),
     !copy?.syncedAt?h(Btn,{text:"Descargar cancionero",onPress:manualSync,disabled:busy}):null));
  }
+
+function VersionFamilyScreen({S,label,icons={},songId,ids,model,likedSet,selectSong,toggleLike,setActionSongId,SectionEmpty,Btn,onAddFamily}){
+ const allowed=new Set((ids||[]).map(String));
+ const options=model.versionsForSong(songId).filter(item=>!allowed.size||allowed.has(String(item.song.id)));
+ const representative=options[0]?.song||model.songs.find(song=>String(song.id)===String(songId));
+ const visible=options.length?options:representative?[{song:representative,label:""}]:[];
+ return h(View,{style:S.repPage},
+  representative?h(View,{style:{alignItems:"center",gap:9,paddingVertical:20}},
+   h(InitialCover,{title:representative.title,size:85}),
+   h(Text,{style:S.cantosPageTitle},representative.title),
+   label(visible.length+" "+(visible.length===1?"versión musical":"versiones musicales"),S.librarySubtitle),
+   onAddFamily&&Btn?h(Btn,{text:"Agregar a colección",secondary:true,onPress:()=>onAddFamily(representative)}):null):null,
+  h(View,{style:S.libraryList},
+   ...visible.map(({song,label:versionName})=>h(LibrarySongRow,{key:String(song.id),icons,song,versionName,
+    artistName:names(song._artists),tone:song.tone,capoText:Number(song.capo_position)>0?"Capo "+song.capo_position:"Sin capo",
+    liked:likedSet.has(String(song.id)),onOpen:()=>selectSong(song),onLike:()=>toggleLike(song.id),onOptions:()=>setActionSongId(String(song.id))}))),
+  !visible.length?h(SectionEmpty,{message:"Estas versiones ya no están disponibles en la biblioteca descargada."}):null);
+}
 
 function ArtistsScreen({S,icons={},label,type,Btn,SectionEmpty,filteredArtists,query,setQuery,setCountLimit,libraryFiltersVisible,setLibraryFiltersVisible,artistTypeFilter,setArtistTypeFilter,countLimit,model,openDetail}){
   const filtered=filteredArtists;
@@ -223,4 +243,4 @@ function MedleysScreen({S,label,type,SectionHero,SectionFilterBar,SectionSearch,
   );
  }
 
-module.exports={SongsScreen,ArtistsScreen,CategoriesScreen,RepertoiresScreen,MedleysScreen};
+module.exports={SongsScreen,VersionFamilyScreen,ArtistsScreen,CategoriesScreen,RepertoiresScreen,MedleysScreen};

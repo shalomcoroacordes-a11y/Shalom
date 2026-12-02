@@ -194,6 +194,19 @@ const revA="2026-11-20T12:00:00.123456+00:00",revB="2026-11-20T12:00:00.123457+0
 const arrangement={v:1,pattern:["D","U"],sections:[{id:"verse"}]};
 const backupCatalog={songs:[{id:"s",updated_at:revA},{id:"old",updated_at:revB}],song_versions:[{id:"v",parent_song_id:"s",version_song_id:"old"}],song_studio_arrangements:[{song_id:"s",song_revision:revA,arrangement},{song_id:"old",song_revision:revA,arrangement}]};
 const plan=core.planStudioRestore(backupCatalog);
+assert.equal(core.planMusicalRelationRestore(backupCatalog,true)[0].relation_kind,"version");
+assert.equal(core.planMusicalRelationRestore(backupCatalog,false)[0].relation_kind,undefined);
+const typedCatalog={...backupCatalog,song_versions:[{...backupCatalog.song_versions[0],relation_kind:"contains_fragment"}]};
+assert.equal(core.planMusicalRelationRestore(typedCatalog,true)[0].relation_kind,"contains_fragment");
+assert.throws(()=>core.planMusicalRelationRestore(typedCatalog,false),/no admite/);
+assert.throws(()=>core.planMusicalRelationRestore({...backupCatalog,song_versions:[{...backupCatalog.song_versions[0],relation_kind:null}]},true),/inválida/);
+assert.throws(()=>core.planMusicalRelationRestore({...backupCatalog,song_versions:[{...backupCatalog.song_versions[0],version_song_id:"missing"}]},true),/sin su canto/);
+(async()=>{
+ const mock=error=>({from:()=>({select:()=>({limit:async()=>({error})})})});
+ assert.equal((await core.prepareMusicalRelationRestore(mock(null),typedCatalog))[0].relation_kind,"contains_fragment");
+ await assert.rejects(core.prepareMusicalRelationRestore(mock({code:"42703"}),typedCatalog),/no admite/);
+ await assert.rejects(core.prepareMusicalRelationRestore(mock({code:"42501",message:"denied"}),backupCatalog),/compatibilidad/);
+})().catch(error=>{console.error(error);process.exitCode=1});
 assert.equal(plan.current.length,1);assert.equal(plan.stale,1);
 assert.equal(plan.current[0].song_id,"s");
 assert.equal(core.conflictKey("song_studio_arrangements"),"song_id");
@@ -206,7 +219,7 @@ for(const row of [{song_id:"missing",song_revision:revA,arrangement},{song_id:"s
 }
 assert.throws(()=>core.planStudioRestore({...backupCatalog,song_studio_arrangements:[backupCatalog.song_studio_arrangements[0],backupCatalog.song_studio_arrangements[0]]}),/arreglo Studio inválido/);
 const validationStart=source.indexOf("  function getRows("),validationEnd=source.indexOf("  function renderSelection(",validationStart);
-const validationCtx={FORMAT:core.FORMAT,VERSION:core.VERSION,TABLES:core.TABLES,planStudioRestore:core.planStudioRestore,isObject:value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value)};
+const validationCtx={FORMAT:core.FORMAT,VERSION:core.VERSION,TABLES:core.TABLES,planStudioRestore:core.planStudioRestore,planMusicalRelationRestore:core.planMusicalRelationRestore,isObject:value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value)};
 vm.createContext(validationCtx);vm.runInContext(source.slice(validationStart,validationEnd),validationCtx);
 assert.equal(validationCtx.validateBackup({format:core.FORMAT,version:1,catalog:{songs:[{id:"legacy"}]}}).studioPlan.current.length,0);
 assert.throws(()=>validationCtx.validateBackup({format:core.FORMAT,version:2,catalog:{songs:[{id:"s"}]}}),/Falta la sección/);
@@ -227,16 +240,16 @@ studioBackupWrite().catch(error=>{console.error(error);process.exitCode=1});
 // no Studio publication if an intermediate operation fails, and honest notices.
 async function importControllerFlow(){
  const catalog=backupCatalog;
- for(const mode of ["success","cancel","backup-failure","write-failure","legacy"]){
+ for(const mode of ["success","cancel","backup-failure","relation-preflight-failure","write-failure","legacy"]){
   const calls=[],notices=[],controls=[];
   const payload=mode==="legacy"?{version:1,catalog:{songs:[{id:"legacy"}]}}:{version:2,catalog};
   const selected={file:{name:"synthetic.json"},payload,total:3,studioPlan:mode==="legacy"?{current:[],stale:0}:plan};
-  const ctx={selectedBackup:selected,importBusy:false,db:{},TABLES:core.TABLES,LABELS:{},getRows:(c,t)=>c[t]||[],bindStudioRevisions:core.bindStudioRevisions,confirm:()=>mode!=="cancel",setStatus:(message,type)=>notices.push({message,type}),setControlsDisabled:x=>controls.push(x),createSafetyBackup:async()=>{calls.push("backup");if(mode==="backup-failure")throw Error("Disk failure");},restoreTable:async(table,rows,revisions)=>{calls.push(table);if(mode==="write-failure"&&table==="song_versions")throw Error("Write failure");if(table==="songs"&&revisions)for(const row of rows)revisions.set(row.id,revNew);if(table==="song_studio_arrangements"){assert.equal(rows.length,1);assert.equal(rows[0].song_revision,revNew);}return rows.length;},renderSelection(){},window:{async apRefresh(){calls.push("refresh")}}};
+  const ctx={selectedBackup:selected,importBusy:false,db:{},TABLES:core.TABLES,LABELS:{},getRows:(c,t)=>c[t]||[],bindStudioRevisions:core.bindStudioRevisions,prepareMusicalRelationRestore:async(_,catalog)=>{if(mode==="relation-preflight-failure")throw Error("Incompatible relations");return core.planMusicalRelationRestore(catalog,true)},confirm:()=>mode!=="cancel",setStatus:(message,type)=>notices.push({message,type}),setControlsDisabled:x=>controls.push(x),createSafetyBackup:async()=>{calls.push("backup");if(mode==="backup-failure")throw Error("Disk failure");},restoreTable:async(table,rows,revisions)=>{calls.push(table);if(mode==="write-failure"&&table==="song_versions")throw Error("Write failure");if(table==="songs"&&revisions)for(const row of rows)revisions.set(row.id,revNew);if(table==="song_studio_arrangements"){assert.equal(rows.length,1);assert.equal(rows[0].song_revision,revNew);}return rows.length;},renderSelection(){},window:{async apRefresh(){calls.push("refresh")}}};
   vm.createContext(ctx);vm.runInContext(source.slice(tableEnd,source.indexOf("  function bindCard(",tableEnd)),ctx);
   await ctx.importBackup();assert.equal(ctx.importBusy,false);
   if(mode==="cancel"){assert.equal(calls.length,0);continue;}
   assert.deepEqual(controls,[true,false]);assert.equal(calls[0],"backup");
-  if(mode==="backup-failure"){assert.deepEqual(calls,["backup"]);assert.match(notices.at(-1).message,/No se modificó ningún registro/);}
+  if(mode==="backup-failure"||mode==="relation-preflight-failure"){assert.deepEqual(calls,["backup"]);assert.match(notices.at(-1).message,/No se modificó ningún registro/);}
   else if(mode==="write-failure"){assert.deepEqual(calls,["backup","songs","song_versions"]);assert.match(notices.at(-1).message,/Algunos registros pueden haberse restaurado/);assert.equal(ctx.selectedBackup,selected);}
   else if(mode==="legacy"){assert.deepEqual(calls,["backup","songs","refresh"]);assert.equal(ctx.selectedBackup,null);}
   else{assert.deepEqual(calls,["backup","songs","song_versions","song_studio_arrangements","refresh"]);assert.match(notices.at(-1).message,/1 arreglos antiguos/);assert.equal(ctx.selectedBackup,null);}

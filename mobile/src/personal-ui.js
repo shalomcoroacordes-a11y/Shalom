@@ -30,8 +30,9 @@ function input(value,setValue,placeholder,multiline=false){
   style:[styles.input,multiline&&styles.multiInput],multiline,maxLength:multiline?19000:120,
   textAlignVertical:multiline?"top":"center",autoCorrect:false});
 }
-const {updateCollection,updateComposition,reorderParts}=require("./personal-store");
-function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,collectionScoreRows,onSelectSong,onSongOptions,onStudioPart,onStudioCollection,filterKind=null,onClearFilter=()=>{},registerBack,initialNav,onNavChange,showReaderCues=true,setShowReaderCues,renderNotationControl,onReadingChange,immersiveActive=false,onToggleFullscreen}){
+const {updateCollection,updateComposition,reorderParts,changeOccurrenceVersion,hasVersionCustomizations}=require("./personal-store");
+const {optionLabel}=require("./song-versions-core");
+function PersonalCollectionsScreen({icons={},store,onChange,songs,versionsForSong=()=>[],renderScore,collectionScoreRows,onSelectSong,onSongOptions,onStudioPart,onStudioCollection,filterKind=null,onClearFilter=()=>{},registerBack,initialNav,onNavChange,showReaderCues=true,setShowReaderCues,renderNotationControl,onReadingChange,immersiveActive=false,onToggleFullscreen}){
  const [folderId,setFolderId]=useState(initialNav?.folderId||null);
  const [entryId,setEntryId]=useState(initialNav?.entryId||null);
  const [view,setView]=useState(initialNav?.view||"home");
@@ -162,6 +163,13 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,co
   if(value!==entry?.title)updateEntry(e=>({...e,title:value.slice(0,120)}),{notice:"Nombre actualizado"});
  }
  function changePart(id,fn){updateEntry(e=>({...e,parts:e.parts.map(p=>p.id===id?fn(p):p)}));}
+ function choosePartVersion(part,target){
+  if(String(part.songId)===String(target.id))return;
+  const apply=()=>changePart(part.id,x=>String(x.songId)===String(part.songId)?changeOccurrenceVersion(x,target.id,versionsForSong(x.songId)):x);
+  if(hasVersionCustomizations(part))Alert.alert("Cambiar versión","Esta aparición usará el canto completo y el tono propio del nuevo arreglo. Se restablecerán su capo, fragmento e indicaciones personalizados. Las demás apariciones y el canto original no cambian.",[{text:"Cancelar",style:"cancel"},{text:"Cambiar",onPress:apply}]);
+  else apply();
+ }
+ function selectedVersion(id){return versionsForSong(id).find(option=>String(option.song.id)===String(id));}
  function choosePartSection(part,sectionIndex,sectionTitle){
   if(part.fragmentLyrics==null&&part.sectionIndex===sectionIndex&&part.sectionTitle===sectionTitle)return;
   const apply=()=>changePart(part.id,x=>{const next={...x,sectionIndex,sectionTitle};delete next.fragmentLyrics;delete next.fragmentTitle;delete next.cueOverride;return next;});
@@ -509,7 +517,7 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,co
     "Aún no hay cantos. Usa «Añadir canto» para comenzar.",styles.description),
    ...entry.parts.map((p,index)=>{
     const song=catalog.get(p.songId),sections=song?songSections(song.lyrics):[];
-    const expanded=expandedPartId===p.id;
+    const expanded=expandedPartId===p.id,versionOptions=versionsForSong(p.songId),version=selectedVersion(p.songId);
     return h(View,{key:p.id,style:styles.partCompact},
      h(View,{style:styles.partHead},
       h(View,{style:styles.number},label(String(index+1),styles.numberText)),
@@ -517,13 +525,18 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,co
        h(Text,{style:styles.cardTitle,numberOfLines:2},song?.title||"Canto pendiente de descargar"),
        label((p.fragmentLyrics!=null?p.fragmentTitle||"Fragmento personalizado":p.sectionIndex===null?"Completo":p.sectionTitle||"Fragmento")+" · "+
         (song?.tone?transposeOne(song.tone,p.shift):"Sin tono")+
-        (p.moment?" · "+p.moment:""),styles.meta))),
+        (p.moment?" · "+p.moment:""),styles.meta),
+       version?label(version.label,styles.meta):null)),
      h(View,{style:styles.actions},
       action(expanded?"Cerrar ajustes":"Ajustar",()=>setExpandedPartId(expanded?null:p.id),true),
       action("↑",()=>movePart(index,-1),true,index===0),
       action("↓",()=>movePart(index,1),true,index===entry.parts.length-1),
       action("Quitar",()=>updateEntry(e=>({...e,parts:e.parts.filter(x=>x.id!==p.id)})),true)),
      expanded?h(View,{style:styles.partDetails},
+      versionOptions.length>1?h(View,{style:{gap:7}},
+       label("Versión musical",styles.inputLabel),
+       ...versionOptions.map(option=>h(Pressable,{key:String(option.song.id),style:{paddingVertical:5},accessibilityRole:"button",accessibilityState:{selected:String(option.song.id)===String(p.songId)},onPress:()=>choosePartVersion(p,option.song)},
+        label((String(option.song.id)===String(p.songId)?"✓  ":"")+optionLabel(option),styles.meta),label(option.song.title,styles.resultTitle)))):null,
       label("¿Qué parte quieres usar?",styles.inputLabel),
       song?h(View,{style:styles.wrap},
        p.fragmentLyrics!=null?label("Se conserva el fragmento de la copia oficial.",styles.meta):null,
@@ -573,7 +586,8 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,renderScore,co
       h(View,{style:{flex:1}},entry.kind==="misa"&&p.moment?label(p.moment,styles.tag):null,
        label(song?.title||p.fragmentTitle||"Canto no disponible",styles.cardTitle),
        label((resolved.section||p.sectionTitle||"")+
-        (song?.tone?" · Tono "+tone:""),styles.meta)),
+        (song?.tone?" · Tono "+tone:""),styles.meta),
+       selectedVersion(p.songId)?label(selectedVersion(p.songId).label,styles.meta):null),
       h(CollectionSongMenu,{song,style:styles.chip,textStyle:styles.chipText,onPress:onSongOptions&&resolved.lyrics!==null?()=>onSongOptions(song,{lyrics:resolved.lyrics,shift:scoreShift,capo:selection.chosen.position,override:p.cueOverride,personalTarget:{folderId:folder.id,entryId:entry.id,partId:p.id},practiceReady:!!plan.entries[index]?.ready}):null})),
      h(CollectionCapoControl,{song,selection,onSelect:id=>changePart(p.id,x=>({...x,capoId:id})),style:styles.chip,textStyle:styles.chipText}),
      p.notes?label(p.notes,styles.meta):null,

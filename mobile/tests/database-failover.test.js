@@ -73,6 +73,7 @@ const mod={exports:{}};
 vm.runInNewContext(source,{
  module:mod,exports:mod.exports,Date,
  require(name){
+  if(name==="./song-versions-core")return require("../src/song-versions-core");
   if(name==="./config")return {TABLES};
   if(name==="./file-storage")return backup;
   if(name==="./preference-core")return require("../src/preference-core");
@@ -94,13 +95,15 @@ function sample(songId){
  const empty=await api.getCatalog();
  assert.equal(empty.syncedAt,null);
  await api.setMetadata("preferencias-wifi","true");
- const first=sample("s1");
+ const first=sample("s1");first.song_versions=[{id:"v1",parent_song_id:"s1",version_song_id:"s2"}];
  const firstTime=await api.commitCatalog(first);
  assert.equal(flags.fileWrites,1);
  assert.equal(flags.sqlCommits,1);
  assert.equal((await api.getCatalog()).data.songs[0].id,"s1");
  assert.equal(await api.getMetadata("preferencias-wifi"),"true");
  assert.equal(meta.get("last_sync"),firstTime);
+ assert.equal((await api.getCatalog()).data.song_versions[0].version_song_id,"s2");
+ assert.equal(savedFile.data.song_versions[0].id,"v1");
 
  // Si falla el archivo, SQLite guardará una transacción completa.
  failFile=true;

@@ -30,13 +30,15 @@ def main():
     entries = parser.entries
     names = [urlsplit(src).path.rsplit("/", 1)[-1] for src, _, _ in entries]
     errors = []
-    local = [name for (src, _, _), name in zip(entries, names)
-             if not urlsplit(src).scheme and not src.startswith("//")]
-    for name in local:
+    local_entries = [(urlsplit(src).path, defer, async_) for src, defer, async_ in entries
+                     if not urlsplit(src).scheme and not src.startswith("//")]
+    local = [Path(path).name for path, _, _ in local_entries]
+    for (path, defer, async_), name in zip(local_entries, local):
         if local.count(name) > 1:
             errors.append(f"Duplicate admin script: {name}")
-        if not (ROOT / name).is_file():
-            errors.append(f"Missing admin script: {name}")
+        target = (ROOT / path).resolve()
+        if not target.is_relative_to(ROOT) or not target.is_file():
+            errors.append(f"Missing or invalid admin script: {path}")
     for name in local:
         entry = entries[names.index(name)]
         if not entry[1] or entry[2]:
@@ -46,6 +48,8 @@ def main():
         ("supabase-js", "Supabase.js", "admin-auth-controller.js"),
         ("song-chords.js", "medley-core.js", "admin-medleys.js"),
         ("repertoires-core.js", "admin-repertoires.js"),
+        ("collection-song-selection.js", "admin-medleys.js"),
+        ("collection-song-selection.js", "admin-repertoires.js"),
         ("admin-backup.js", "admin-backup-import.js"),
         ("admin-editor-position.js", "admin-song-draft.js", "admin-category-hierarchy.js", "admin-song-publication.js", "admin-pro.js", "admin-category-browser-v2.js", "admin-song-category-picker.js"),
     ]

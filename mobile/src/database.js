@@ -1,6 +1,7 @@
 // SHALOM: SQLite en datos privados Android y respaldo en Archivos privados.
 const {TABLES}=require("./config");
 const backup=require("./file-storage");
+const Versions=require("./song-versions-core");
 const {STUDIO_TABLE,CURSOR_TABLE,validateCursor}=require("./catalog-snapshot-marker");
 const {REVISION_KEY,validRevisions,mergePreferences,updatePreferences}=require("./preference-core");
 let SQLite=null;
@@ -24,7 +25,7 @@ async function openDb(){
  }
  return opening;
 }
-const empty=()=>Object.fromEntries(TABLES.map(table=>[table,[]]));
+const empty=()=>Object.fromEntries([...TABLES,Versions.TABLE].map(table=>[table,[]]));
 async function sqliteCatalog(){
  const db=await openDb();
  // A single SQL statement reads metadata and records from the same snapshot.
@@ -63,6 +64,7 @@ async function getCatalog(){
  throw new Error("No se pudo abrir el almacenamiento interno: "+(oneError?.message||"error desconocido"));
 }
 function validate(data){
+ if(data?.[Versions.TABLE]!=null)Versions.validateRows(data[Versions.TABLE]);
  if(!data||!TABLES.every(table=>Array.isArray(data[table])))throw new Error("Descarga incompleta");
  for(const table of TABLES){
   const ids=new Set();
@@ -76,8 +78,8 @@ async function saveSQLite(data,syncedAt,cursor){
  const db=await openDb();
  await db.withExclusiveTransactionAsync(async trx=>{
   await trx.runAsync("DELETE FROM catalog_records");
-  for(const table of TABLES){
-   for(const row of data[table]){
+  for(const table of [...TABLES,Versions.TABLE]){
+   for(const row of data[table]||[]){
     await trx.runAsync("INSERT INTO catalog_records(table_name,record_id,payload) VALUES(?,?,?)",
      table,row.id,JSON.stringify(row));
    }

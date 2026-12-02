@@ -22,6 +22,7 @@ const sandbox={
   constructor(){throw Error("Hermes URL constructor is not fully implemented");}
  },
  require(name){
+  if(name==="./song-versions-core")return require("../src/song-versions-core");
   if(name==="expo-file-system")return {File:MockFile,Paths:{document:"private"}};
   if(name==="./config")return metadata;
   if(name==="./preference-core")return require("../src/preference-core");

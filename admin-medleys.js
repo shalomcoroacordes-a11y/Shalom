@@ -2,7 +2,7 @@
 (() => {
  const db=window.supabaseClient, M=window.ShalomMedleys;
  const state={root:null,songs:[],rows:[],ready:false,active:null,query:"",message:"",saving:false};
- const esc=M.html;
+ const esc=M.html,Selection=window.ShalomCollectionSongSelection;
  const blank=()=>({title:"",song_type:"catolico",base_tone:"",description:"",is_published:false,parts:[]});
  const get=(q)=>state.root?.querySelector(q);
  const source=p=>state.songs.find(song=>String(song.id)===String(p.song_id));
@@ -21,8 +21,8 @@
    '<button type="button" data-action="append" data-i="'+i+'">Añadir sección</button></div>'+
    '<label>Fragmento de letra y acordes<textarea rows="7" data-lyrics="'+i+'">'+esc(p.lyrics||"")+'</textarea></label><button type="button" class="song-btn secondary" data-cue-part="'+i+'">Editar indicaciones de este fragmento</button></article>';
  };
- const songOptions=()=>state.songs.filter(x=>[x.title,x.tone,(x._artists||[]).map(a=>a.name).join(" ")].join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(state.query.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""))).slice(0,120);
- const options=()=>songOptions().map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' · '+esc(x.tone||"Sin tono")+'</option>').join("");
+ const songOptions=()=>state.songs.filter(x=>Selection.matches(x,state.query)).slice(0,120);
+ const options=()=>songOptions().map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' · '+esc(Selection.summary(x))+'</option>').join("");
  function capture(){
   const d=state.active;if(!d)return;
   for(const [key,id] of [["title","#popTitle"],["base_tone","#popTone"],["description","#popDescription"]]){
@@ -51,7 +51,7 @@
    '<label>Tono base<input id="popTone" maxlength="24" value="'+esc(d.base_tone||"")+'" placeholder="G"></label></div>'+
    '<label>Descripción<textarea rows="2" id="popDescription" maxlength="1200">'+esc(d.description||"")+'</textarea></label>'+
    '<label class="medley-published-label"><input type="checkbox" id="popPublished" '+(d.is_published?"checked":"")+'> Publicar el popurrí</label><p class="admin-note">El popurrí publicado más reciente aparecerá en Inicio &gt; Hoy en SHALOM cuando se actualice el cancionero en la app.</p>'+
-   '<h3>Seleccionar cantos</h3><label>Buscar canto<input id="popSearch" type="search" value="'+esc(state.query)+'" placeholder="Escribe el nombre"></label>'+
+   '<h3>Seleccionar cantos</h3><label>Buscar canto<input id="popSearch" type="search" value="'+esc(state.query)+'" placeholder="Título, artista, tono o capo"></label>'+
    '<div class="medley-part-tools"><select id="popSong">'+options()+'</select><button type="button" class="song-btn" id="popAdd">+ Agregar</button></div>'+
    '<h3>Orden de los cantos ('+d.parts.length+')</h3>'+d.parts.map(partHtml).join("")+
    (!d.parts.length?'<p class="admin-note">Agrega el primer canto para elegir estrofas y coros.</p>':"")+

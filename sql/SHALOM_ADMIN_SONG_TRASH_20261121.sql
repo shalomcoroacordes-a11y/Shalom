@@ -73,7 +73,22 @@ begin
   parts:=coalesce(old.snapshot->'artist_featured_songs','[]'::jsonb);
   if jsonb_array_length(parts)>0 then insert into public.artist_featured_songs select * from jsonb_populate_recordset(null::public.artist_featured_songs,parts);end if;
   parts:=coalesce(old.snapshot->'song_versions','[]'::jsonb);
-  if jsonb_array_length(parts)>0 then insert into public.song_versions select * from jsonb_populate_recordset(null::public.song_versions,parts);end if;
+  if jsonb_typeof(parts) is distinct from 'array' then raise exception 'Respaldo de relaciones musicales inválido';end if;
+  if exists(select 1 from jsonb_array_elements(parts) r where jsonb_typeof(r) is distinct from 'object' or
+     (r->>'parent_song_id') is null or (r->>'version_song_id') is null or
+     (r->>'parent_song_id')=(r->>'version_song_id') or
+     ((r->>'parent_song_id')::uuid is distinct from old.original_id and (r->>'version_song_id')::uuid is distinct from old.original_id) or
+     (r ? 'relation_kind' and (r->>'relation_kind' is null or r->>'relation_kind' not in ('version','related','contains_fragment'))))
+  then raise exception 'Respaldo de relaciones musicales inválido';end if;
+  -- Old snapshots omit relation_kind. Populate a typed default when available,
+  -- without losing distinct relationship types on an older database.
+  if exists(select 1 from jsonb_array_elements(parts) r where r->>'relation_kind' in ('related','contains_fragment'))
+     and not exists(select 1 from pg_catalog.pg_attribute where attrelid='public.song_versions'::regclass and attname='relation_kind' and not attisdropped)
+  then raise exception 'El servidor no admite los tipos de relación del respaldo';end if;
+  if jsonb_array_length(parts)>0 then
+   insert into public.song_versions
+   select * from jsonb_populate_recordset(jsonb_populate_record(null::public.song_versions,'{"relation_kind":"version"}'::jsonb),parts);
+  end if;
   -- Older snapshots have no Studio member. Preserve original revision; never rebind stale arrangements.
   parts:=coalesce(old.snapshot->'song_studio_arrangements','[]'::jsonb);
   if jsonb_typeof(parts) is distinct from 'array' or jsonb_array_length(parts)>1 then raise exception 'Respaldo Studio inválido';end if;

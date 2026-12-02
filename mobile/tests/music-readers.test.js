@@ -13,6 +13,7 @@ const rep={id:"r",title:"Misa",items:[{song_id:"s",moment:"Entrada"}]};
 const medley={id:"m",title:"Alabanza",base_tone:"C",parts:[{song_id:"s",lyrics:"Fragmento",shift:2}]};
 const plan={entries:[{ready:true,payload:{id:"practice"}}],ready:[{}],total:1};
 vm.runInNewContext(fs.readFileSync("src/music-readers-ui.js","utf8"),{module:moduleForTest,require(name){
+  if(name==="./song-versions-core")return require("../src/song-versions-core");
  if(name==="react")return{createElement:h,useState};
  if(name==="react-native")return {View:"View",Text:"Text",Pressable:"Pressable",Image:"Image",Alert:{alert:(...args)=>calls.push(["alert",...args])}};
  if(name==="./chords")return{parseSong:(lyrics,shift,includeAnchors)=>{calls.push(["parse",lyrics,shift]);return chords.parseSong(lyrics,shift,includeAnchors)},transposeOne:(tone,shift)=>tone+"+"+shift};

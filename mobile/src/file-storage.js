@@ -4,6 +4,7 @@ const { File, Paths } = require("expo-file-system");
 const { TABLES, SUPABASE_URL } = require("./config");
 const { validRevisions, updatePreferences } = require("./preference-core");
 const {validateCursor}=require("./catalog-snapshot-marker");
+const Versions=require("./song-versions-core");
 // Hermes puede no implementar new URL(...) sin un polyfill.
 // Nunca interpretar la URL en la carga inicial de la app: un error aquí
 // cerraría SHALOM antes de montar la pantalla y abrir las colecciones.
@@ -16,7 +17,7 @@ function prefsFile(slot = "") {
   return new File(Paths.document, "shalom-offline-preferences" + (slot ? "-" + slot : "") + ".json");
 }
 function emptyData() {
-  return Object.fromEntries(TABLES.map(table => [table, []]));
+  return Object.fromEntries([...TABLES,Versions.TABLE].map(table => [table, []]));
 }
 // Suma de comprobación no criptográfica: detecta escrituras incompletas
 // o contenidos cambiados, sin invalidar respaldos antiguos sin checksum.
@@ -42,6 +43,7 @@ function validSnapshot(snapshot) {
     try{validateCursor(snapshot.data,snapshot.cursor)}catch(_){return false}
     if(snapshot.cursorChecksum!==snapshotChecksum({data:snapshot.data,cursor:snapshot.cursor}))return false;
   }else if(snapshot.cursorChecksum!=null)return false;
+  if(snapshot.data[Versions.TABLE]!=null){try{Versions.validateRows(snapshot.data[Versions.TABLE]);}catch(_){return false;}}
   return TABLES.every(table => {
     const rows = snapshot.data[table];
     if (rows == null && ["medleys","repertoires"].includes(table)) return true;
@@ -86,6 +88,7 @@ function saveSnapshot(data, lastSqlSync = null, cursor = null) {
 }
 async function writeSnapshot(data, lastSqlSync = null, cursor = null) {
   cursor=validateCursor(data,cursor);
+  if(data?.[Versions.TABLE]!=null)Versions.validateRows(data[Versions.TABLE]);
   if (!data || !TABLES.every(table => Array.isArray(data[table]))) {
     throw new Error("El cancionero recibido está incompleto.");
   }

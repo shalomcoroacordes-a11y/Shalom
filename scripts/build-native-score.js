@@ -11,7 +11,12 @@ async function run(){
  const gesture=await read("score-position-gesture.js");
  const notationSource="// Generated from canonical chord-notation.js. Do not edit.\n"+await read("chord-notation.js");
  await fs.writeFile(path.join(root,"admin-mobile","src","score-position-gesture-source.js"),"// Generated from canonical editor gesture source. Do not edit.\nmodule.exports="+JSON.stringify(gesture)+";\n");
- const bundle="// Generated from canonical Inter reader assets. Do not edit.\nmodule.exports="+JSON.stringify({font:font.toString("base64"),css,layout,reader,license})+";\n";
+ // Serialize in Node at build time, never in Android's Hermes runtime.
+ const {chooseFitFont}=require("../mobile/src/section-reader-core");
+ const {wrapScoreColumns}=require("../mobile/src/web-score-html");
+ const documentHelpers="var chooseFitFont="+chooseFitFont.toString()+";var wrapScoreColumns="+wrapScoreColumns.toString()+";";
+ new Function(documentHelpers);
+ const bundle="// Generated from canonical Inter reader assets. Do not edit.\nmodule.exports="+JSON.stringify({font:font.toString("base64"),css,layout,reader,license,documentHelpers})+";\n";
  for(const dir of ["mobile","admin-mobile"]){
   await fs.writeFile(path.join(root,dir,"src","chord-notation.js"),notationSource);
   await fs.writeFile(path.join(root,dir,"src","score-reader-assets.js"),bundle);

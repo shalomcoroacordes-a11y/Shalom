@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict");
+const Selection=require("../src/collection-song-selection");
+const first={id:"a",title:"Gloria",tone:"G",lyrics:"G\nGloria"};
+const second={id:"b",title:"Gloria coral",tone:"D",lyrics:"D\nCoro distinto",capo_position:2,capo_key:"C",_artists:[{name:"Coro José"}]};
+assert.match(Selection.summary(second),/Coro José.*Tono D.*Capo 2/);
+assert.equal(Selection.matches(second,"jose"),true);assert.equal(Selection.matches(second,"capo 2"),true);
+const part={id:"part",song_id:"a",title:"Original",song_title:"Gloria",lyrics:first.lyrics,tone:"G",shift:3,capo_id:"main",cue_override:{v:1},studio_gap_ms:500,notes:"Nota",moment:"Entrada"};
+const next=Selection.replaceSong(part,second,true);
+assert.equal(next.song_id,"b");assert.equal(next.lyrics,second.lyrics);assert.equal(next.tone,"D");assert.equal(next.shift,0);assert.equal(next.capo_id,undefined);assert.equal(next.cue_override,undefined);assert.equal(next.studio_gap_ms,500);assert.equal(next.id,"part");
+const rep=Selection.replaceSong(part,second,false);assert.equal(rep.song_id,"b");assert.equal(rep.moment,"Entrada");assert.equal(rep.notes,"Nota");assert.equal(rep.lyrics,undefined);
+assert.equal(part.song_id,"a");assert.equal(part.shift,3);assert.equal(Selection.replaceSong(part,first,true),part);
+console.log("Collection selection: exact song identity, metadata, independent replacement and preserved occurrence notes.");

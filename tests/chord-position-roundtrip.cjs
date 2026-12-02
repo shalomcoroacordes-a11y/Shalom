@@ -71,8 +71,9 @@ async function run(){
   "./config":{SUPABASE_URL:"https://example.invalid",PUBLISHABLE_KEY:"public",TABLES:["songs"]},
   "./database":{getCatalog:async()=>({data:{songs:[]},cursor:null}),commitCatalog:async data=>{downloaded=data;return nextRevision;}},
   "./catalog-incremental-sync":require("../mobile/src/catalog-incremental-sync"),
+  "./song-versions-core":require("../mobile/src/song-versions-core"),
   "./studio-catalog":{attachArrangements}
- },{fetch:async url=>url.includes("/rpc/shalom_catalog_status")?response({code:"PGRST202"},404):url.includes("/song_studio_arrangements?")?response([]):response([server]),AbortController,setTimeout,clearTimeout});
+ },{fetch:async url=>url.includes("/rpc/shalom_catalog_status")?response({code:"PGRST202"},404):(url.includes("/song_studio_arrangements?")||url.includes("/song_versions?"))?response([]):response([server]),AbortController,setTimeout,clearTimeout});
  await publicSync.syncAll({manual:true});
  const publicSong=buildCatalog(downloaded).songs[0];
  assert.equal(publicSong.lyrics,edited);assert.equal(publicSong.updated_at,nextRevision);

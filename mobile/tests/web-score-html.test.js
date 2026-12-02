@@ -131,3 +131,19 @@ oldScore.onError();assert.equal(renderScore(parseSong(source,2,true)).key,curren
 currentScore.onError();index=0;
 const fallback=scoreModule.exports({rows:parseSong(source,2,true),fitMode:"width",onFitFont:v=>fitted.push(v)});
 assert.ok(fallback.children.some(child=>child.type==="Legacy"));
+
+// Release Hermes may not expose JavaScript source for functions. Bundled
+// documents must not call either helper's runtime toString method.
+const {chooseFitFont}=require("../src/section-reader-core");
+assert.equal(typeof localAssets.documentHelpers,"string");
+const helpers=new Function(localAssets.documentHelpers+"return {chooseFitFont,wrapScoreColumns}")();
+assert.equal(helpers.chooseFitFont(12,15,n=>n<=13),13);
+assert.deepEqual(helpers.wrapScoreColumns("G  D","Una frase",4),wrapScoreColumns("G  D","Una frase",4));
+const originalFit=chooseFitFont.toString,originalWrap=wrapScoreColumns.toString;
+try{
+ chooseFitFont.toString=wrapScoreColumns.toString=()=>{throw Error("Hermes does not expose source");};
+ const nativeDocument=scoreHtml(parseSong(source,0,true),15,{mode:"width"},localAssets);
+ assert.ok(nativeDocument.includes(localAssets.documentHelpers));
+ for(const match of nativeDocument.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
+}finally{chooseFitFont.toString=originalFit;wrapScoreColumns.toString=originalWrap;}
+console.log("Release-safe reader: canonical helpers bundled at build time, independent of runtime function serialization.");

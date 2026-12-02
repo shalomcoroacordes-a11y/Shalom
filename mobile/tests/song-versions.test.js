@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict");
+const V=require("../src/song-versions-core");
+const {buildCatalog}=require("../src/catalog");
+const songs=[{id:"a",title:"Original",lyrics:"[C]uno",tone:"C"},{id:"b",title:"Arreglo",lyrics:"[D]dos",tone:"D",capo_position:2,capo_key:"C"},{id:"c",title:"Coral",tone:"E"},{id:"d",title:"Solo"}];
+const edges=[{id:"1",parent_song_id:"a",version_song_id:"b",label:"Acústica"},{id:"2",parent_song_id:"a",version_song_id:"c",label:"Coral"},{id:"3",parent_song_id:"c",version_song_id:"a"},{id:"4",parent_song_id:"a",version_song_id:"missing"}];
+const catalog=buildCatalog({songs,song_versions:edges});
+assert.equal(catalog.versionsForSong("b").length,3);
+assert.equal(catalog.versionsForSong("d").length,0);
+assert.equal(catalog.versionsForSong("b").find(x=>x.song.id==="b").song.lyrics,"[D]dos");
+assert.match(V.optionLabel(catalog.versionsForSong("b").find(x=>x.song.id==="b")),/Acústica.*Tono D.*Capo 2.*Figuras en C/);
+assert.equal(V.resolveRows(edges,null),edges);
+assert.deepEqual(V.resolveRows(edges,[]),[]);
+assert.equal(V.sameRows(edges,[...edges].reverse()),true);
+assert.equal(V.sameRows(edges,[]),false);
+assert.throws(()=>V.validateRows([edges[0],edges[0]]));
+assert.throws(()=>V.validateRows([{id:"bad",parent_song_id:"a",version_song_id:"a"}]));
+assert.deepEqual(buildCatalog({songs}).versionsForSong("a"),[]);
+console.log("Versiones musicales: familia, caché opcional y selección correctas.");

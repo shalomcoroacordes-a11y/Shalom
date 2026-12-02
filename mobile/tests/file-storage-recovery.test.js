@@ -33,12 +33,12 @@ const key=name=>"shalom-offline-"+name+".json";
  const empty=await storage.readSnapshot();
  assert.equal(empty.syncedAt,null);
  assert.equal(empty.storage,"archivo-local");
- assert.deepEqual(Object.keys(empty.data),[...TABLES]);
+ assert.deepEqual(Object.keys(empty.data),[...TABLES,"song_versions"]);
  const first=data();first.songs=[row("old")];
  const time1=await storage.saveSnapshot(first);
  assert.ok(Number.isFinite(Date.parse(time1)));
  assert.equal(memory.has(key("A")),true);
- const second=data();second.songs=[row("new")];
+ const second=data();second.songs=[row("new")];second.song_versions=[{id:"v1",parent_song_id:"new",version_song_id:"old"}];
  const time2=await storage.saveSnapshot(second);
  assert.equal(storage.validSnapshot(JSON.parse(memory.get(key("A")))),true);
  assert.ok(Date.parse(time2)>Date.parse(time1),
@@ -46,6 +46,7 @@ const key=name=>"shalom-offline-"+name+".json";
  assert.equal(memory.has(key("B")),true);
  assert.equal(JSON.parse(memory.get(key("B"))).revision,2);
  assert.equal((await storage.readSnapshot()).revision,2);
+ assert.deepEqual((await storage.readSnapshot()).data.song_versions,second.song_versions);
  assert.match(JSON.parse(memory.get(key("B"))).checksum,/^[0-9a-f]{8}$/);
  assert.equal((await storage.readSnapshot()).data.songs[0].id,"new");
 
@@ -81,7 +82,7 @@ const key=name=>"shalom-offline-"+name+".json";
  // Una descarga de una versión antigua puede no tener popurrís y repertorios.
  const legacy=JSON.parse(memory.get(key("B")));
  delete legacy.source;delete legacy.checksum;delete legacy.revision;
- delete legacy.data.medleys;delete legacy.data.repertoires;
+ delete legacy.data.medleys;delete legacy.data.repertoires;delete legacy.data.song_versions;
  assert.equal(storage.validSnapshot(legacy),true,
   "Mantener compatibilidad con las copias anteriores de SHALOM");
  memory.set(key("A"),JSON.stringify(legacy));

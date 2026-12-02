@@ -12,6 +12,7 @@ let activeType = "";
 let categoriesCache = null;
 let albumsCache = null;
 let searchTimer = 0;
+let musicalCatalogAvailable = true;
 
 const escapeHTML = (value) => String(value || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 const normalize = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -99,6 +100,40 @@ function updateLoadMore() {
   loadMoreButton.textContent = catalog.state.loading ? "Cargando…" : "Cargar más canciones";
 }
 
+function familyOptions(song) {
+  const options=window.ShalomCatalogSongRow.jsonList(song.versions);
+  const count=Number(song.version_count||1);
+  return count>1&&options.length===count&&options.every(item=>item?.id)&&new Set(options.map(item=>String(item.id))).size===count?options:[];
+}
+
+function showFamily(song) {
+  const options=familyOptions(song);
+  if(!songsGrid||!options.length)return;
+  const heading=escapeHTML(song.title||"Versiones musicales");
+  songsGrid.innerHTML='<div><button class="song-btn small-btn secondary" type="button" data-family-back>Volver a la biblioteca</button><h2>'+heading+'</h2></div>'+options.map(option=>{
+    const title=escapeHTML(option.title||"Canción sin título");
+    const artist=escapeHTML(names(window.ShalomCatalogSongRow.jsonList(option.artists)));
+    const detail=escapeHTML([option.version_label,option.tone?"Tono "+option.tone:"",Number(option.capo_position)>0?"Capo "+option.capo_position:"Sin capo",option.capo_key&&Number(option.capo_position)>0?"Figuras en "+option.capo_key:""].filter(Boolean).join(" · "));
+    return '<article class="song-card song-preview-card"><h3>'+title+'</h3><p>'+artist+'</p><p>'+detail+'</p><a class="song-btn small-btn" href="cancion.html?id='+encodeURIComponent(option.id)+'">Ver canción</a></article>';
+  }).join("");
+  songsGrid.querySelector("[data-family-back]")?.addEventListener("click",renderSongs);
+  setStatus(options.length+" versiones musicales");
+  if(loadMoreButton)loadMoreButton.hidden=true;
+}
+
+async function fetchMusicalPage(args,isCurrent) {
+  if(musicalCatalogAvailable){
+    const result=await client.rpc("search_musical_library",args);
+    if(!isCurrent())return [];
+    if(!result.error)return result.data||[];
+    if(!["PGRST202","42883"].includes(result.error.code))throw result.error;
+    musicalCatalogAvailable=false;
+  }
+  const {data,error}=await client.rpc("search_songs_catalog",args);
+  if(error)throw error;
+  return data||[];
+}
+
 function renderSongs() {
   if (!songsGrid) return;
   setStatus(`${catalog.state.total} ${catalog.state.total === 1 ? "canción encontrada" : "canciones encontradas"}`);
@@ -115,8 +150,10 @@ function renderSongs() {
 
   songsGrid.innerHTML = catalog.state.rows.map((song) => {
     const title = escapeHTML(song.title || "Canción sin título");
+    const options=familyOptions(song);
+    if(options.length)return `<article class="song-card song-preview-card"><div class="song-preview-main"><h3>${title}</h3><p>${escapeHTML(names(song._artists))}</p><p>${options.length} versiones musicales</p></div><div class="song-card-actions"><button class="song-btn small-btn" type="button" data-family-id="${escapeHTML(song.id)}">Ver versiones</button></div></article>`;
     const type = escapeHTML(song.song_type || "Canción");
-    const artistText = escapeHTML(names(song._artists) || "Sin artista");
+    const artistText = escapeHTML([names(song._artists) || "Sin artista",song.version_label].filter(Boolean).join(" · "));
     const categoryText = escapeHTML(names(song._categories));
     const albumText = escapeHTML(names(song._albums));
     const tone = escapeHTML(song.tone || "");
@@ -124,6 +161,7 @@ function renderSongs() {
     return `<article class="song-card song-preview-card"><div class="song-preview-main"><h3>${title}</h3><p>${artistText}</p><p>${type}${categoryText ? ` · ${categoryText}` : ""}${albumText ? ` · ${albumText}` : ""}</p>${tone ? `<p><strong>Tono:</strong> ${tone}</p>` : ""}</div><div class="song-card-actions"><a class="song-btn small-btn" href="${href}">Ver canción</a><button class="song-btn small-btn secondary" type="button" data-share-title="${title}" data-share-url="${href}" aria-label="Compartir ${title}">Compartir</button></div></article>`;
   }).join("");
 
+  songsGrid.querySelectorAll("[data-family-id]").forEach(button=>button.addEventListener("click",()=>{const song=catalog.state.rows.find(row=>String(row.id)===button.dataset.familyId);if(song)showFamily(song);}));
   songsGrid.querySelectorAll("[data-share-url]").forEach((button) => {
     button.addEventListener("click", () => shareSong(button.dataset.shareTitle || "Canción", new URL(button.dataset.shareUrl, location.href).href, button));
   });
@@ -175,9 +213,8 @@ const catalog = window.ShalomCatalogSongRow.createPager({
   fetchPage: async ({ limit, offset, isCurrent }) => {
     const filters = await resolveRouteFilters();
     if (!isCurrent() || filters.empty) return [];
-    const { data, error } = await client.rpc("search_songs_catalog", { p_query: String(searchInput?.value || "").trim() || null, p_song_type: activeType || null, p_category_id: filters.categoryId, p_album_id: filters.albumId, p_limit: limit, p_offset: offset });
-    if (error) throw error;
-    return (data || []).map(window.ShalomCatalogSongRow.rowToSong);
+    const data=await fetchMusicalPage({ p_query: String(searchInput?.value || "").trim() || null, p_song_type: activeType || null, p_category_id: filters.categoryId, p_album_id: filters.albumId, p_limit: limit, p_offset: offset },isCurrent);
+    return data.map(window.ShalomCatalogSongRow.rowToSong);
   },
   onStart: append => append ? updateLoadMore() : beginFreshLoad(),
   onRender: renderSongs,

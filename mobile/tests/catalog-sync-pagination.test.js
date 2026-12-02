@@ -10,8 +10,9 @@ function build(fetchImpl,{wifi=true,onCommit=()=>{}}={}){
  const code={exports:{}};
  const mock={
   module:code,exports:code.exports,AbortController,setTimeout,clearTimeout,
-  encodeURIComponent,fetch:(url,options)=>url.includes("/rpc/shalom_catalog_status")?Promise.resolve({ok:false,status:404,json:async()=>({code:"PGRST202"})}):fetchImpl(url,options),
+  encodeURIComponent,fetch:(url,options)=>url.includes("/rpc/shalom_catalog_status")?Promise.resolve({ok:false,status:404,json:async()=>({code:"PGRST202"})}):url.includes("/rest/v1/song_versions?")?Promise.resolve({ok:false,status:404,json:async()=>({code:"PGRST205"})}):fetchImpl(url,options),
   require(name){
+  if(name==="./song-versions-core")return require("../src/song-versions-core");
    if(name==="@react-native-community/netinfo")return {default:{fetch:async()=>({
     isConnected:true,isInternetReachable:true,type:wifi?"wifi":"cellular"})}};
    if(name==="./config")return {SUPABASE_URL:"https://example.invalid",
@@ -54,6 +55,7 @@ function decodeCursor(url){
  });
  const result=await client.syncAll({onProgress:p=>progress.push(p)});
  assert.equal(result.totalSongs,552);
+ assert.equal(client.db.commits[0].song_versions.length,0);
  assert.equal(requests.length,3);
  assert.equal(requests[0],null);
  assert.equal(requests[1],all[249].id);

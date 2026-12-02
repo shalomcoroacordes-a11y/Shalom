@@ -1,0 +1,24 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const source=fs.readFileSync("canciones.js","utf8");
+const slice=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b));
+const calls=[];let response={data:[{id:"a"}]},legacy={data:[{id:"b"}]};
+const ctx={window:{ShalomCatalogSongRow:{jsonList:value=>Array.isArray(value)?value:[]}},client:{rpc:async(name,args)=>{calls.push([name,args]);return name==="search_musical_library"?response:legacy;}},musicalCatalogAvailable:true};
+vm.createContext(ctx);vm.runInContext(slice("function familyOptions(","function showFamily(")+slice("async function fetchMusicalPage(","function renderSongs("),ctx);
+const a={id:"a"},b={id:"b"};
+assert.equal(ctx.familyOptions({version_count:2,versions:[a,b]}).length,2);
+assert.equal(ctx.familyOptions({version_count:2,versions:[a,a]}).length,0);
+assert.equal(ctx.familyOptions({version_count:2,versions:[a]}).length,0);
+(async()=>{
+ const args={p_limit:24,p_offset:24};
+ assert.equal((await ctx.fetchMusicalPage(args,()=>true))[0].id,"a");
+ response={error:{code:"42501",message:"denied"}};
+ await assert.rejects(ctx.fetchMusicalPage(args,()=>true),e=>e.code==="42501");
+ assert.equal(calls.length,2);
+ response={error:{code:"PGRST202"}};
+ assert.equal((await ctx.fetchMusicalPage(args,()=>true))[0].id,"b");
+ assert.equal((await ctx.fetchMusicalPage(args,()=>true))[0].id,"b");
+ assert.equal(calls.map(x=>x[0]).join(","),"search_musical_library,search_musical_library,search_musical_library,search_songs_catalog,search_songs_catalog");
+ assert.ok(calls.every(x=>x[1].p_limit===24&&x[1].p_offset===24));
+ assert.match(source,/data-family-id/);assert.match(source,/data-family-back/);
+ console.log("Web musical library: exact family options, paginated RPC, explicit missing endpoint fallback and no permission bypass.");
+})().catch(e=>{console.error(e);process.exitCode=1});
