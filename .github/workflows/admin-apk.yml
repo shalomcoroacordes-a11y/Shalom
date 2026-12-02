@@ -29,7 +29,7 @@ permissions:
   contents: read
   actions: read
 env:
-  OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.30-admin-0.1.11') && inputs.publish_official == true && github.sha == inputs.approved_sha }}
+  OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.31-admin-0.1.12') && inputs.publish_official == true && github.sha == inputs.approved_sha }}
 concurrency:
   group: shalom-admin-preview-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -145,21 +145,21 @@ jobs:
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
           "$AAPT" dump badging android/app/build/outputs/apk/release/app-release.apk | grep -F "package: name='$EXPECTED'"
       - name: Verify official Admin upgrade identity
-        if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.30-admin-0.1.11') && inputs.publish_official == true && github.sha == inputs.approved_sha
+        if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.31-admin-0.1.12') && inputs.publish_official == true && github.sha == inputs.approved_sha
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download admin-v0.1.10 --pattern "SHALOM-Admin-v0.1.10.apk" --dir "$RUNNER_TEMP/admin-baseline"
-          OLD="$RUNNER_TEMP/admin-baseline/SHALOM-Admin-v0.1.10.apk"
+          gh release download admin-v0.1.11 --pattern "SHALOM-Admin-v0.1.11.apk" --dir "$RUNNER_TEMP/admin-baseline"
+          OLD="$RUNNER_TEMP/admin-baseline/SHALOM-Admin-v0.1.11.apk"
           NEW=android/app/build/outputs/apk/release/app-release.apk
           SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
           certificate(){ "$SIGNER" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1; }
           OLD_SHA=$(certificate "$OLD"); NEW_SHA=$(certificate "$NEW")
           test -n "$OLD_SHA" && test "$OLD_SHA" = "$NEW_SHA"
-          "$AAPT" dump badging "$OLD" | grep -F "package: name='com.shalomcoroacordes.admin' versionCode='11'"
-          "$AAPT" dump badging "$NEW" | grep -F "package: name='com.shalomcoroacordes.admin' versionCode='12'"
+          "$AAPT" dump badging "$OLD" | grep -F "package: name='com.shalomcoroacordes.admin' versionCode='12'"
+          "$AAPT" dump badging "$NEW" | grep -F "package: name='com.shalomcoroacordes.admin' versionCode='13'"
       - name: Upload SHALOM Admin isolated APK
         uses: actions/upload-artifact@v4
         with:
@@ -207,7 +207,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   publish-official:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.30-admin-0.1.11') && inputs.publish_official == true && github.sha == inputs.approved_sha
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.31-admin-0.1.12') && inputs.publish_official == true && github.sha == inputs.approved_sha
     needs: [test, apk, smoke]
     runs-on: ubuntu-latest
     permissions:
