@@ -27,7 +27,7 @@ console.log("SHALOM Android: navegación y búsqueda independientes verificadas.
 function runBack(overrides={},nested=false){
  const calls=[];
  const state={tab:"Inicio",detailHistoryRef:{current:[{type:"artist",id:"a"}]},tabHistoryRef:{current:["Perfil"]},previousTabRef:{current:"Perfil"},nestedBackRef:{current:()=>{calls.push(["nested"]);return nested;}},model:{categoryMap:new Map([["child",{parent_id:"parent"}],["parent",{}],["orphan",{parent_id:"missing"}]])},...overrides};
- const controls=Object.fromEntries(["setProfileMenuOpen","setActionSongId","setImmersive","setSettingsOpen","setCapoExpanded","setDetail","setRepertoireSearchOpen","setQuery","setSectionSearchOpen","setHomeSearch","goTab","setFolderId","setFolderType","setSongLibraryOpen","setOnlyLiked","setTypeFilter"].map(name=>[name,(...args)=>calls.push([name,...args])]));
+ const controls=Object.fromEntries(["setProfileMenuOpen","setActionSongId","setImmersive","setSettingsOpen","setCapoExpanded","setDetail","setQuery","setSectionSearchOpen","setHomeSearch","goTab","setFolderId","setFolderType","setOnlyLiked","setTypeFilter"].map(name=>[name,(...args)=>calls.push([name,...args])]));
  return {handled:handleBack(state,controls),calls,detailHistory:state.detailHistoryRef.current,tabHistory:state.tabHistoryRef.current};
 }
 const cases=[
@@ -37,8 +37,8 @@ const cases=[
  [{settingsOpen:true,detail:{type:"song"}},true,[["setSettingsOpen",false]]],
  [{detail:{type:"song"},capoExpanded:true},true,[["setCapoExpanded",false]]],
  [{detail:{type:"song"}},true,[["setDetail",{type:"artist",id:"a"}]]],
- [{tab:"Repertorios",repertoireSearchOpen:true,sectionSearchOpen:true},true,[["nested"]]],
- [{tab:"Repertorios",repertoireSearchOpen:true,sectionSearchOpen:true},false,[["nested"],["setRepertoireSearchOpen",false],["setQuery",""]]],
+ [{tab:"Repertorios",sectionSearchOpen:true},true,[["nested"]]],
+ [{tab:"Repertorios",sectionSearchOpen:true},false,[["nested"],["goTab","Perfil",{replace:true}]]],
  [{sectionSearchOpen:true,homeSearch:"canto"},false,[["nested"],["setSectionSearchOpen",false],["setQuery",""]]],
  [{homeSearch:"canto"},false,[["nested"],["setHomeSearch",""]]],
  [{tab:"Solicitar"},false,[["nested"],["goTab","Perfil",{replace:true}]]],
@@ -46,7 +46,7 @@ const cases=[
  [{tab:"Categorías",folderId:"child",folderType:"catolico"},false,[["nested"],["setFolderId","parent"]]],
  [{tab:"Categorías",folderId:"orphan"},false,[["nested"],["setFolderId",""]]],
  [{tab:"Categorías",folderType:"catolico"},false,[["nested"],["setFolderType",""]]],
- [{tab:"Canciones",songLibraryOpen:true},false,[["nested"],["setSongLibraryOpen",false],["setQuery",""],["setOnlyLiked",false],["setTypeFilter",""]]],
+ [{tab:"Canciones",sectionSearchOpen:true},false,[["nested"],["goTab","Perfil",{replace:true}]]],
  [{tab:"Artistas"},false,[["nested"],["goTab","Perfil",{replace:true}]]],
  [{tab:"Artistas",tabHistoryRef:{current:[]}},false,[["nested"],["goTab","Inicio",{replace:true}]]]
 ];
@@ -61,13 +61,13 @@ console.log("SHALOM: hardware back priority, nested screens and history verified
 
 function fixture(tab="Artistas"){
  const values={},calls=[];
- const controls=Object.fromEntries(["setProfileMenuOpen","setProfileEditNonce","setPersonalFilter","setActionSongId","setSettingsOpen","setImmersive","setTab","setDetail","setSongLibraryOpen","setCountLimit","setFolderType","setFolderId","setQuery","setTypeFilter","setArtistTypeFilter","setMedleyTypeFilter","setCategoryId","setSectionSearchOpen","setOnlyLiked"].map(key=>[key,value=>{values[key]=value;calls.push([key,value])}]));
+ const controls=Object.fromEntries(["setProfileMenuOpen","setProfileEditNonce","setPersonalFilter","setActionSongId","setSettingsOpen","setImmersive","setTab","setDetail","setCountLimit","setFolderType","setFolderId","setQuery","setTypeFilter","setArtistTypeFilter","setMedleyTypeFilter","setCategoryId","setSectionSearchOpen","setOnlyLiked"].map(key=>[key,value=>{values[key]=value;calls.push([key,value])}]));
  return {state:{tab,tabHistoryRef:{current:["Inicio"]},detailHistoryRef:{current:[{type:"song",id:"s"}]},personalNavRef:{current:null},previousTabRef:{current:"Perfil"}},controls,values,calls};
 }
-for(const [options,library,query,liked] of [[{},false,"",false],[{search:"Gloria"},true,"Gloria",false],[{liked:true},true,"",true],[{openLibrary:true},true,"",false]]){
+for(const [options,query,liked] of [[{},"",false],[{search:"Gloria"},"Gloria",false],[{liked:true},"",true]]){
  const f=fixture();navigateTab("Canciones",options,f.state,f.controls);
  assert.deepEqual(f.state.tabHistoryRef.current,["Inicio","Artistas"]);assert.deepEqual(f.state.detailHistoryRef.current,[]);
- assert.equal(f.values.setSongLibraryOpen,library);assert.equal(f.values.setQuery,query);assert.equal(f.values.setOnlyLiked,liked);
+ assert.equal(f.values.setQuery,query);assert.equal(f.values.setOnlyLiked,liked);
  assert.equal(f.values.setProfileEditNonce,0);assert.equal(f.values.setDetail,null);assert.equal(f.values.setCountLimit,80);
 }
 const personal=fixture("Perfil");navigateTab("Mis colecciones",{personalAction:"create",personalKind:"popurri"},personal.state,personal.controls);
@@ -98,3 +98,10 @@ assert.match(personalUi,/if\(readingActive\)onReadingChange\?\.\(false\)/);
 assert.match(personalUi,/onToggleFullscreen\?action\(immersiveActive\?"Salir de pantalla completa"/);
 assert.match(source,/readerFullscreenAvailable\(tab,detail,settingsOpen,personalReading\)/);
 console.log("Fullscreen eligibility and native back preserve the current personal reader.");
+
+// A song reader must not clear list query, loaded results, or filter state on back.
+const returned=runBack({tab:"Canciones",detail:{type:"song"},detailHistoryRef:{current:[]},
+ sectionSearchOpen:true},false);
+assert.deepEqual(returned.calls,[["setDetail",null]]);
+assert.match(source,/contentOffset:songListVisible\?songListOffset/);
+assert.match(source,/onScroll:songListVisible\?e=>/);

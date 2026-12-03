@@ -5,8 +5,13 @@ const e=fs.readFileSync("mobile/scripts/verify-upgrade-on-emulator.sh","utf8");
 assert.match(y,/name: SHALOM Android upgrade rehearsal/);
 assert.match(y,/pull_request:/);
 assert.match(y,/contents: read/);
-assert.match(y,/candidate v0\.4\.31/);
-assert.match(y,/versionCode 54/);
+const app=JSON.parse(fs.readFileSync("mobile/app.json","utf8")).expo;
+assert.ok(y.includes(`candidate v${app.version} and versionCode ${app.android.versionCode}`));
+assert.ok(y.includes(`CANDIDATE_CODE: "${app.android.versionCode}"`));
+for(const name of ["android-apk", "android-preview", "android-upgrade-rehearsal"]){
+ const workflow=fs.readFileSync(`.github/workflows/${name}.yml`,"utf8");
+ assert.match(workflow,/bash scripts\/install-ci-android-ndk\.sh/);
+}
 assert.match(y,/node scripts\/release-preflight\.js --publish/);
 assert.match(y,/verify-upgrade-candidate\.sh/);
 assert.match(y,/reactivecircus\/android-emulator-runner@v2/);

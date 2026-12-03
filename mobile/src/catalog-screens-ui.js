@@ -8,7 +8,7 @@ const {InitialCover}=require("./visual-ui");
 const {LibraryHero,LibrarySearch,LibraryChipRow,LibrarySongRow,LibraryArtistCard}=require("./library-ui");
 const {groupLibrary}=require("./song-versions-core");
 const SONG_TYPES=[["","Todos"],["catolico","Católico"],["cristiano","Cristiano"],["mixto","Mixto"],["general","General"]];
-function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong=()=>[],openVersionFamily}){
+function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,query,setQuery,resetScroll,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong=()=>[],openVersionFamily}){
   const rows=!query.trim()&&!onlyLiked?groupLibrary(eligible,versionsForSong):eligible.map(song=>({song,count:1,artists:""}));
   const chosen=onlyLiked?"liked":typeFilter||"all";
   const options=[["all","Todos"],["catolico","Católicos"],
@@ -17,20 +17,16 @@ function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFil
    setOnlyLiked(value==="liked");
    setTypeFilter(value==="all"||value==="liked"?"":value);
    setCountLimit(80);
-   setSongLibraryOpen(true);
+   resetScroll();
   };
   const searchValue=h(View,{style:S.cantosSearch},
    label("⌕",S.cantosSearchIcon),
-   h(TextInput,{value:query,onChangeText:value=>{setQuery(value);setCountLimit(80);if(value.trim())setSongLibraryOpen(true);},
+   h(TextInput,{value:query,onChangeText:value=>{setQuery(value);setCountLimit(80);resetScroll();},
     style:S.cantosSearchInput,placeholder:"Buscar letras, acordes y títulos",
     placeholderTextColor:C.muted,returnKeyType:"search",autoCorrect:false,
-    accessibilityLabel:"Buscar letras, acordes y títulos",
-    onSubmitEditing:()=>setSongLibraryOpen(true)}));
+    accessibilityLabel:"Buscar letras, acordes y títulos"}));
   return h(View,{style:S.cantosPage},
-   songLibraryOpen?h(Pressable,{onPress:()=>{setSongLibraryOpen(false);setQuery("");setTypeFilter("");setOnlyLiked(false);},
-    style:S.cantosBack,accessibilityRole:"button",accessibilityLabel:"Volver a la portada de Cantos"},
-    label("‹  Cantos",S.cantosBackText)):null,
-   label(songLibraryOpen?"Biblioteca de cantos":"Cantos",S.cantosPageTitle),
+   label("Cantos",S.cantosPageTitle),
    searchValue,
    h(View,{style:S.cantosFilterRow},
     ...options.map(([value,name])=>h(Pressable,{key:value,
@@ -38,25 +34,10 @@ function SongsScreen({S,C,icons={},label,type,Btn,SectionEmpty,onlyLiked,typeFil
      accessibilityRole:"button",accessibilityLabel:"Filtrar cantos: "+name,
      accessibilityState:{selected:value===chosen},onPress:()=>selectLibraryFilter(value)},
      label(name,[S.cantosFilterText,value===chosen&&S.cantosFilterTextSelected])))),
-   !songLibraryOpen?h(View,{style:S.cantosOverviewContent},
-    h(Pressable,{style:S.cantosLibraryCard,onPress:()=>setSongLibraryOpen(true),
-     accessibilityRole:"button",accessibilityLabel:"Abrir Biblioteca de cantos"},
-     h(View,{style:{flex:1,minWidth:0}},
-      label("Biblioteca de cantos",S.cantosLibraryTitle),
-      label("Listado de canciones disponibles con su artista y opciones.",S.cantosLibraryDescription)),
-     label("♫",S.cantosLibraryIcon)),
-    h(View,{style:S.cantosExploreSection},
-     label("Explorar también por",S.cantosExploreHeading),
-     h(View,{style:S.cantosExploreGrid},
-      ...[["Artistas","Artistas"],["Categorías","Categorías"],["Álbumes","Álbumes"],
-       ["Popurrís oficiales","Popurrís"]].map(([name,dest])=>
-       h(Pressable,{key:name,onPress:()=>goTab(dest),style:S.cantosExploreTile,
-        accessibilityRole:"button",accessibilityLabel:"Explorar "+name},
-        label(name,S.cantosExploreTileText))))),
-    !copy?.syncedAt?h(View,{style:S.cantosOfflinePrompt},
-     label("Descarga el cancionero para consultar todos los cantos sin conexión.",S.librarySubtitle),
-     h(Btn,{text:busy?"Descargando…":"Descargar biblioteca",onPress:manualSync,disabled:busy})):null
-   ):h(View,{style:S.cantosLibraryResults},
+   h(Pressable,{style:S.cantosExploreLink,onPress:()=>goTab("Explorar"),accessibilityRole:"button",
+    accessibilityLabel:"Explorar artistas, categorías, álbumes y popurrís",
+    },label("Explorar por artista, categoría y más  ›",S.cantosExploreLinkText)),
+   h(View,{style:S.cantosLibraryResults},
     h(View,{style:S.libraryTitleRow},
      label(onlyLiked?"Mis me gusta":typeFilter==="catolico"?"Cantos católicos":
       typeFilter==="cristiano"?"Cantos cristianos":"Todos los cantos",S.librarySectionTitle),
@@ -165,7 +146,7 @@ function CategoriesScreen({S,label,type,SectionHero,SectionFilterBar,SectionSear
   );
  }
 
-function RepertoiresScreen({S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,repertoireSearchOpen,setQuery,selectRepertoire,copy,requestForm,setRequestTitle}){
+function RepertoiresScreen({S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,setQuery,selectRepertoire,copy,requestForm,setRequestTitle}){
   const sections=[
    ["todos","Todos",null],
    ["misa","Misa","mass"],
@@ -189,9 +170,9 @@ function RepertoiresScreen({S,C,HOME_IMAGES,label,model,repertoireFilter,query,s
        style:[S.repFilterIcon,{tintColor:active?C.bg:C.text}]}):null,
       label(name,[S.repFilterText,active&&S.repFilterTextActive]));
     })),
-   repertoireSearchOpen?h(TextInput,{style:S.repSearchInput,value:query,onChangeText:setQuery,
+   h(TextInput,{style:S.repSearchInput,value:query,onChangeText:setQuery,
     placeholder:"Buscar por repertorio, fecha o lugar…",placeholderTextColor:C.muted,
-    accessibilityLabel:"Buscar repertorios",autoCorrect:false}):null,
+    accessibilityLabel:"Buscar repertorios",returnKeyType:"search",autoCorrect:false}),
    h(View,{style:S.repCards},
     ...visible.map(rep=>{
      const count=Array.isArray(rep.items)?rep.items.length:0;

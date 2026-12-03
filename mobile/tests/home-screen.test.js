@@ -9,8 +9,9 @@ vm.runInNewContext(fs.readFileSync("src/home-screen-ui.js","utf8"),{module:modul
  if(name==="react-native")return Object.fromEntries(["View","Text","TextInput","Pressable","Image"].map(n=>[n,n]));
  if(name==="./motion-ui")return{MotionPressable:"MotionPressable"};
  if(name==="./catalog")return{normalize:s=>String(s).trim().toLowerCase(),names:()=>"Coro"};
- if(name==="./home-spotlight")return{personalCounts:()=>({likes:1,medleys:1,masses:1,creations:3}),officialHighlights:model=>model.highlights};
+ if(name==="./home-spotlight")return{personalCounts:()=>({likes:1,medleys:1,masses:1,creations:3}),officialHighlights:model=>model.highlights||[]};
  if(name==="./personal-cover-ui")return{CoverArt:"CoverArt"};
+ if(name==="./repertoire-ui")return require("../src/repertoire-ui");
  throw Error(name);
 }});
 const HomeScreen=moduleForTest.exports;

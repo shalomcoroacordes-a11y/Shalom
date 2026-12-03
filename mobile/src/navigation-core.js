@@ -34,7 +34,7 @@ function readerFullscreenAvailable(tab,detail,settingsOpen,personalReading){
 // Forward and backward transitions belong to the same navigation owner.
 function navigateTab(next,options,state,controls){
  const {tab,tabHistoryRef,detailHistoryRef,personalNavRef}=state;
- const {setProfileMenuOpen,setProfileEditNonce,setPersonalFilter,setActionSongId,setSettingsOpen,setImmersive,setTab,setDetail,setSongLibraryOpen,setCountLimit,setFolderType,setFolderId,setQuery,setTypeFilter,setArtistTypeFilter,setMedleyTypeFilter,setCategoryId,setSectionSearchOpen,setOnlyLiked}=controls;
+ const {setProfileMenuOpen,setProfileEditNonce,setPersonalFilter,setActionSongId,setSettingsOpen,setImmersive,setTab,setDetail,setCountLimit,setFolderType,setFolderId,setQuery,setTypeFilter,setArtistTypeFilter,setMedleyTypeFilter,setCategoryId,setSectionSearchOpen,setOnlyLiked}=controls;
  setProfileMenuOpen(false);
  if(next!=="Perfil")setProfileEditNonce(0);
  if(next==="Inicio")tabHistoryRef.current=[];
@@ -49,7 +49,6 @@ function navigateTab(next,options,state,controls){
  detailHistoryRef.current=[];
  setTab(next);
  setDetail(null);
- setSongLibraryOpen(next==="Canciones"&&Boolean(options.search||options.liked||options.openLibrary));
  setCountLimit(80);
  setFolderType("");
  setFolderId("");
@@ -58,7 +57,7 @@ function navigateTab(next,options,state,controls){
  setArtistTypeFilter("");
  setMedleyTypeFilter("");
  setCategoryId("");
- setSectionSearchOpen(Boolean(options.search));
+ setSectionSearchOpen(next!=="Canciones"&&next!=="Repertorios"&&Boolean(options.search));
  setOnlyLiked(Boolean(options.liked));
 }
 function navigateDetail(next,state,controls){
@@ -74,8 +73,8 @@ function navigateRequest(state,controls){
 }
 // Apply the original priority order once; nested readers are consulted lazily.
 function handleBack(state,controls){
- const {profileMenuOpen,actionSongId,immersiveActive,settingsOpen,detail,capoExpanded,tab,repertoireSearchOpen,sectionSearchOpen,homeSearch,folderId,folderType,songLibraryOpen,detailHistoryRef,tabHistoryRef,previousTabRef,nestedBackRef,model}=state;
- const {setProfileMenuOpen,setActionSongId,setImmersive,setSettingsOpen,setCapoExpanded,setDetail,setRepertoireSearchOpen,setQuery,setSectionSearchOpen,setHomeSearch,goTab,setFolderId,setFolderType,setSongLibraryOpen,setOnlyLiked,setTypeFilter}=controls;
+ const {profileMenuOpen,actionSongId,immersiveActive,settingsOpen,detail,capoExpanded,tab,sectionSearchOpen,homeSearch,folderId,folderType,detailHistoryRef,tabHistoryRef,previousTabRef,nestedBackRef,model}=state;
+ const {setProfileMenuOpen,setActionSongId,setImmersive,setSettingsOpen,setCapoExpanded,setDetail,setQuery,setSectionSearchOpen,setHomeSearch,goTab,setFolderId,setFolderType}=controls;
   if(profileMenuOpen){setProfileMenuOpen(false);return true;}
   if(actionSongId){setActionSongId(null);return true;}
   if(immersiveActive){setImmersive(false);return true;}
@@ -85,8 +84,7 @@ function handleBack(state,controls){
    setDetail(detailHistoryRef.current.pop()||null);return true;
   }
   if(nestedBackRef.current?.())return true;
-  if(tab==="Repertorios"&&repertoireSearchOpen){setRepertoireSearchOpen(false);setQuery("");return true;}
-  if(sectionSearchOpen){setSectionSearchOpen(false);setQuery("");return true;}
+  if(tab!=="Canciones"&&tab!=="Repertorios"&&sectionSearchOpen){setSectionSearchOpen(false);setQuery("");return true;}
   if(tab==="Inicio"&&homeSearch){setHomeSearch("");return true;}
   if(tab==="Solicitar"){goTab(previousTabRef.current==="Solicitar"?"Inicio":previousTabRef.current,{replace:true});return true;}
   if(tab==="Categorías"&&folderId){
@@ -94,7 +92,6 @@ function handleBack(state,controls){
    setFolderId(parent&&model.categoryMap.has(parent)?parent:"");return true;
   }
   if(tab==="Categorías"&&folderType){setFolderType("");return true;}
-  if(tab==="Canciones"&&songLibraryOpen){setSongLibraryOpen(false);setQuery("");setOnlyLiked(false);setTypeFilter("");return true;}
   if(tab!=="Inicio"){const previous=tabHistoryRef.current.pop();goTab(previous||"Inicio",{replace:true});return true;}
   return false;
  }
