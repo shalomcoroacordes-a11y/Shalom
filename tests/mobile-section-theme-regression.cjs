@@ -29,8 +29,8 @@ for(const [name,part] of Object.entries({categories,more,explore,medleys,albums}
  assert.match(part,/h\(SectionListCard,/,"Library cards missing on "+name);
  assert.match(part,/style:S\.repPage/,"Repertoire spacing missing on "+name);
 }
-assert.match(songs,/label\(songLibraryOpen\?"Biblioteca de cantos":"Cantos",S.cantosPageTitle\)/,"Cantos has a clear minimal heading");
-assert.match(songs,/style:S.cantosLibraryCard/,"Cantos opens with a tappable library card");
+assert.match(songs,/label\("Cantos",S.cantosPageTitle\)/,"Cantos has a clear minimal heading");
+assert.doesNotMatch(songs,/cantosLibraryCard/,"No intermediate library gate");
 assert.match(artists,/h\(LibraryHero,/,"Artists use the same banner component");
 assert.match(songs,/placeholder:"Buscar letras, acordes y títulos"/,"Cantos has an always visible native search");
 assert.match(artists,/h\(LibrarySearch,/,"Search is always visible in Artists");

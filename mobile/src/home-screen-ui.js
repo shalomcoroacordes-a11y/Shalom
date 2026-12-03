@@ -5,6 +5,7 @@ const {MotionPressable}=require("./motion-ui");
 const {normalize,names}=require("./catalog");
 const {personalCounts,officialHighlights}=require("./home-spotlight");
 const {CoverArt}=require("./personal-cover-ui");
+const {repertoireType}=require("./repertoire-ui");
 function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error}){
   const term=normalize(homeSearch.trim());
   const found=homeMatches;
@@ -20,6 +21,26 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
   }
   const counts=personalCounts(personal,likedIds);
   const official=officialHighlights(model,new Date());
+  const isRehearsalEvent=kind=>kind==="misa"||kind==="ensayo";
+  const featured=official.find(item=>item.type==="repertoire"&&item.date&&isRehearsalEvent(item.kind))||
+   officialHighlights({repertoires:(model.repertoires||[]).filter(rep=>
+    rep?.event_date&&isRehearsalEvent(repertoireType(rep)))},new Date())[0]||null;
+  const secondary=official.filter(item=>item.type!==featured?.type||item.id!==featured?.id);
+  const needsLibrary=!copy?.syncedAt&&!model.songs.length;
+  const resume=()=>recent?selectSong(recent):needsLibrary?manualSync():goTab("Canciones");
+  function openOfficial(item){
+   if(item.type==="medley"){
+    const medley=model.medleys.find(x=>String(x.id)===item.id);
+    if(medley)selectMedley(medley);
+   }else{
+    const rep=model.repertoires.find(x=>String(x.id)===item.id);
+    if(rep)selectRepertoire(rep);
+   }
+  }
+  function itemSummary(item,showLabel=true){
+   return [showLabel?item.label:null,item.count+" "+(item.count===1?"canto":"cantos"),item.subtitle]
+    .filter(Boolean).join(" · ");
+  }
   const shortcuts=[
    ["heart","Mis me gusta","Cantos favoritos",counts.likes,()=>goTab("Canciones",{liked:true})],
    ["medleys","Mis popurrís","Cantos enlazados",counts.medleys,()=>goTab("Mis colecciones",{personalKind:"popurri"})],
@@ -27,40 +48,6 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
    ["repertoires","Mis repertorios","Ensayos y selecciones",Math.max(0,counts.creations-counts.medleys-counts.masses),()=>goTab("Mis colecciones",{personalKind:"repertorio"})]
   ];
   return h(View,{style:S.homeContainer},
-   h(View,{style:S.spotifyWelcome},
-    label("Bienvenido a SHALOM",S.spotifyWelcomeTitle),
-    label("Tu música para celebrar y ensayar.",S.spotifyWelcomeText)),
-   h(View,{style:S.shalomToday},
-    h(View,{style:S.shalomTodayHeader},
-     h(View,{style:S.todayTitleWrap},
-      h(Image,{source:HOME_IMAGES.calendar,style:{width:24,height:24,tintColor:C.green},resizeMode:"contain"}),label("Hoy en SHALOM",S.shalomTodayHeading)),
-     h(MotionPressable,{onPress:manualSync,disabled:busy,style:S.shalomTodayRefresh,
-      accessibilityRole:"button",accessibilityLabel:"Actualizar publicaciones del coro"},
-      h(Image,{source:HOME_IMAGES.refresh,style:{width:24,height:24,tintColor:C.green,opacity:busy?.5:1},resizeMode:"contain"}))),
-    
-    ...official.map((item,index)=>h(MotionPressable,{key:item.type+"-"+item.id,
-     style:[S.shalomTodayCard,index>0&&S.todayEntryDivider],onPress:()=>{
-      if(item.type==="medley"){
-       const medley=model.medleys.find(x=>String(x.id)===item.id);
-       if(medley)selectMedley(medley);
-      }else{
-       const rep=model.repertoires.find(x=>String(x.id)===item.id);
-       if(rep)selectRepertoire(rep);
-      }
-     },accessibilityRole:"button",accessibilityLabel:"Abrir "+item.label+": "+item.title},
-     h(View,{style:S.todayEntryBody},
-      h(Text,{style:S.shalomTodayTitle,numberOfLines:2},item.title),
-      h(Text,{style:S.shalomTodayMeta,numberOfLines:2},
-       [item.label,item.count+" "+(item.count===1?"canto":"cantos"),item.subtitle]
-        .filter(Boolean).join(" · "))),
-     label("›",S.shalomTodayArrow))),
-    !official.length?h(View,{style:S.shalomTodayEmpty},
-     label(copy?.syncedAt?
-      "Aquí aparecerán las misas, repertorios y popurrís que publique el coro.":
-      "Descarga el cancionero para ver las publicaciones oficiales de SHALOM.",S.shalomTodayEmptyText),
-     label("Publicaciones oficiales",S.todayFootnote),
-     !copy?.syncedAt?h(Btn,{text:"Descargar biblioteca",onPress:manualSync,
-      disabled:busy,small:true}):null):null),
    h(View,{style:S.homeSearchWrap},
     h(Image,{source:HOME_IMAGES.search,style:{width:24,height:24,tintColor:C.muted,marginRight:10},resizeMode:"contain"}),
     h(TextInput,{style:S.homeSearch,value:homeSearch,onChangeText:setHomeSearch,
@@ -71,16 +58,36 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
     ...found.map(song=>h(SongRow,{key:song.id,song,onPress:()=>selectSong(song)})),
     !found.length?label("No se encontraron cantos.",S.empty):null,
     h(Btn,{text:"Ver todos los resultados",secondary:true,onPress:()=>goTab("Canciones",{search:homeSearch})})):null,
-   h(View,{style:S.spotifyBlock},
-    label("Continuar donde te quedaste",S.spotifyHeading),
-    h(MotionPressable,{style:S.homeRecentCard,onPress:()=>recent?selectSong(recent):goTab("Canciones"),
-     accessibilityRole:"button",accessibilityLabel:recent?"Continuar con "+recent.title:"Explorar cantos"},
+   featured?h(View,{style:S.spotifyBlock},
+    label("Hoy en SHALOM",S.spotifyHeading),
+    h(MotionPressable,{style:S.homeRecentCard,onPress:()=>openOfficial(featured),
+     accessibilityRole:"button",accessibilityLabel:"Abrir "+featured.label+": "+featured.title},
+     h(View,{style:S.shalomTodayIconBox},
+      h(Image,{source:HOME_IMAGES[featured.kind==="misa"?"mass":"calendar"],
+       resizeMode:"contain",style:[S.shalomTodayImage,{tintColor:C.green}]})),
+     h(View,{style:S.todayEntryBody},
+      label(featured.label,S.shalomTodayLabel),
+      h(Text,{style:S.homeRecentTitle,numberOfLines:2},featured.title),
+      h(Text,{style:S.homeRecentSubtitle,numberOfLines:2},itemSummary(featured,false))),
+     label("›",S.homeRecentArrow)))
+   :h(View,{style:S.spotifyBlock},
+    needsLibrary?label("Tu cancionero",S.spotifyHeading):label("Continuar donde te quedaste",S.spotifyHeading),
+    h(MotionPressable,{style:S.homeRecentCard,onPress:resume,disabled:needsLibrary&&busy,
+     accessibilityRole:"button",accessibilityLabel:recent?"Continuar con "+recent.title:needsLibrary?"Descargar cancionero":"Explorar cantos",
+     accessibilityState:{disabled:needsLibrary&&busy}},
      h(View,{style:{flex:1,minWidth:0}},
-      h(Text,{style:S.homeRecentTitle,numberOfLines:1},
-       recent?recent.title:"Abre un canto para comenzar"),
+      h(Text,{style:S.homeRecentTitle,numberOfLines:2},
+       recent?recent.title:needsLibrary?(busy?"Descargando cancionero…":"Descargar cancionero"):"Abre un canto para comenzar"),
       recent?h(Text,{style:S.homeRecentSubtitle,numberOfLines:1},
-       names(recent._artists)||"Último canto consultado"):null),
+       names(recent._artists)||"Último canto consultado"):
+       needsLibrary?h(Text,{style:S.homeRecentSubtitle},"Guarda los cantos para usarlos sin señal."):null),
      label("›",S.homeRecentArrow))),
+   featured&&recent?h(MotionPressable,{style:S.shalomTodayCard,onPress:()=>selectSong(recent),
+    accessibilityRole:"button",accessibilityLabel:"Continuar con "+recent.title},
+    h(View,{style:S.todayEntryBody},
+     label("Continuar leyendo",S.shalomTodayMeta),
+     h(Text,{style:S.shalomTodayTitle,numberOfLines:1},recent.title)),
+    label("›",S.homeRecentArrow)):null,
    h(View,{style:S.spotifyBlock},label("Tus accesos",S.spotifyHeading)),
    h(View,{style:S.spotifyShortcuts},...shortcuts.map(([icon,name,subtitle,count,onPress])=>
     h(MotionPressable,{key:name,onPress,accessibilityRole:"button",
@@ -92,6 +99,32 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
      h(View,{style:S.spotifyShortcutText},
       label(name,S.spotifyShortcutName),
       label(subtitle,S.spotifyShortcutSubtitle))))),
+   h(View,{style:[S.spotifyBlock,{gap:4}]},
+    h(View,{style:S.shalomTodayHeader},
+     h(View,{style:S.todayTitleWrap},
+      h(Image,{source:HOME_IMAGES.calendar,style:{width:20,height:20,tintColor:C.muted},resizeMode:"contain"}),
+      label("Publicaciones del coro",S.spotifyHeading)),
+     h(MotionPressable,{onPress:manualSync,disabled:busy,style:S.shalomTodayRefresh,
+      accessibilityRole:"button",accessibilityLabel:"Actualizar publicaciones del coro",
+      accessibilityState:{disabled:busy}},
+      h(Image,{source:HOME_IMAGES.refresh,style:{width:22,height:22,tintColor:C.muted,opacity:busy?.5:1},resizeMode:"contain"}))),
+    ...secondary.map((item,index)=>h(MotionPressable,{key:item.type+"-"+item.id,
+     style:[S.shalomTodayCard,index>0&&S.todayEntryDivider],onPress:()=>openOfficial(item),
+     accessibilityRole:"button",accessibilityLabel:"Abrir "+item.label+": "+item.title},
+     h(View,{style:S.todayEntryBody},
+      h(Text,{style:S.shalomTodayTitle,numberOfLines:2},item.title),
+      h(Text,{style:S.shalomTodayMeta,numberOfLines:2},itemSummary(item))),
+     label("›",S.homeRecentArrow))),
+    !official.length?h(View,{style:S.shalomTodayEmpty},
+     label(copy?.syncedAt?
+      "Aquí aparecerán las misas, repertorios y popurrís que publique el coro.":
+      "Descarga el cancionero para ver las publicaciones oficiales de SHALOM.",S.shalomTodayEmptyText),
+     !copy?.syncedAt&&!needsLibrary?h(Btn,{text:"Descargar biblioteca",onPress:manualSync,
+      disabled:busy,small:true}):null):null,
+    copy?.syncedAt?h(MotionPressable,{style:S.shalomTodayCard,onPress:()=>goTab("Repertorios"),
+     accessibilityRole:"button",accessibilityLabel:"Ver repertorios oficiales"},
+     h(View,{style:S.todayEntryBody},label("Ver repertorios oficiales",S.shalomTodayMeta)),
+     label("›",S.homeRecentArrow)):null),
    h(MotionPressable,{style:S.spotifyBannerMini,onPress:goBanner,accessibilityRole:"button",
     accessibilityLabel:"Destacado: "+(profile.bannerTitle||"Explorar cantos")},
     h(View,{style:S.spotifyBannerMiniCover},
@@ -114,7 +147,7 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
       h(Image,{source:HOME_IMAGES[icon],style:S.homeTileImage,resizeMode:"contain"})),
      h(View,{style:{flex:1,minWidth:0}},label(name,S.homeTileName),label(subtitle,S.homeTileSubtitle)))))),
 
-   !copy?.syncedAt?h(MotionPressable,{style:S.homeNeedsSync,onPress:()=>setSettingsOpen(true),accessibilityRole:"button"},
+   !copy?.syncedAt&&!needsLibrary?h(MotionPressable,{style:S.homeNeedsSync,onPress:()=>setSettingsOpen(true),accessibilityRole:"button"},
     label("↓ Descargar cancionero sin conexión  ›",S.homeSyncText)):null,
    busy?label("Sincronizando… "+progress,S.info):null,error?label(error,S.error):null);
  }

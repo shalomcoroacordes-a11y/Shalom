@@ -36,17 +36,17 @@ const exploration=fs.readFileSync("src/exploration-screens-ui.js","utf8");
 for(const url of ["acerca.html","contacto.html","donaciones.html"])
  assert.ok(exploration.includes("https://shalomcoroacordes-a11y.github.io/Shalom/"+url),"Keep existing public link "+url);
 assert.match(app,/onRequest:\(\)=>requestForm\("song"\)/);
-const today=home.indexOf("style:S.shalomToday}");
+const today=home.indexOf('label("Hoy en SHALOM",S.spotifyHeading)');
 const search=home.indexOf("style:S.homeSearchWrap}");
 const recent=home.indexOf('label("Continuar donde te quedaste",S.spotifyHeading)');
 const access=home.indexOf('label("Tus accesos",S.spotifyHeading)');
 const banner=home.indexOf("style:S.spotifyBannerMini,");
-assert.ok(today>=0&&search>today&&recent>search&&access>recent&&banner>access,
- "Prioritize liturgy, search and recent reading before the personalized banner");
-assert.match(home,/h\(View,\{style:S.todayTitleWrap\}/,"Unified Today panel");
-assert.match(home,/style:\[S.shalomTodayCard,index>0&&S.todayEntryDivider\]/,"Published items inside single Today card");
-assert.match(catalogScreens,/style:S.cantosExploreGrid/,"Secondary music exploration is grouped in the Cantos overview");
-assert.match(catalogScreens,/style:S.cantosLibraryCard/,"Cantos begins with a tappable song library card");
+assert.ok(search>=0&&today>search&&recent>today&&access>recent&&banner>access,
+ "Search appears first, then one scheduled event or recent reading before shortcuts and personalized content");
+assert.match(home,/h\(View,\{style:S.todayTitleWrap\}/,"Secondary publication section has a single heading");
+assert.match(home,/style:\[S.shalomTodayCard,index>0&&S.todayEntryDivider\]/,"Secondary public items use quiet, separated rows");
+assert.match(catalogScreens,/style:S.cantosExploreLink/);
+assert.doesNotMatch(catalogScreens,/cantosLibraryCard/,"No intermediate library gate");
 assert.match(catalogScreens,/style:S.repSuggest/,"Suggestion is a compact working repertoire row");
 assert.match(home,/style:S.homeRecentCard/,"Native Resume card");
 assert.doesNotMatch(home,/style:S.spotifyShortcutBackground/,"Personal shortcuts do not use oversized green gradients");
