@@ -69,6 +69,8 @@ jobs:
           npm test
           node scripts/release-preflight.js --publish
           sdkmanager --install "build-tools;35.0.0"
+      - name: Install and verify pinned Android NDK
+        run: bash scripts/install-ci-android-ndk.sh
       - name: Generate Android native project
         run: npx expo prebuild --platform android --non-interactive --no-install
       - name: Build standalone release APK

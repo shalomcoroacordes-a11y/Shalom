@@ -60,14 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager --install "build-tools;35.0.0"
-          for attempt in 1 2 3; do
-            if sdkmanager --install "ndk;27.1.12297006" && grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$ANDROID_HOME/ndk/27.1.12297006/source.properties"; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep 15; fi
-          done
-          echo "::error::Could not install or verify the pinned NDK"
-          exit 1
+          bash scripts/install-ci-android-ndk.sh
       - name: Install and test candidate code
         run: |
           npm ci --no-audit --no-fund
