@@ -1,6 +1,22 @@
 "use strict";
 const {sourceRows,chordRow}=require("./chords");
 
+function lyricBoundaries(text){
+ if(typeof Intl!=="undefined"&&typeof Intl.Segmenter==="function"){
+  return [...Array.from(new Intl.Segmenter("es",{granularity:"grapheme"}).segment(text),item=>item.index),text.length];
+ }
+ // Older Android engines: keep Spanish decomposed accents, surrogate pairs,
+ // variation selectors and joiners together even without Intl.Segmenter.
+ const stops=[];
+ let i=0,previous="";
+ for(const codepoint of text){
+  if((i===0||!/[\p{Mark}\u200D]/u.test(codepoint))&&previous!=="\u200D")stops.push(i);
+  i+=codepoint.length;previous=codepoint;
+ }
+ stops.push(i);
+ return stops;
+}
+
 // Only convert plain stacked lines. Inline anchors, tabs and instrumental rows
 // carry other semantics and are not guesses about the font of pasted padding.
 function pastedRows(value){
@@ -9,7 +25,7 @@ function pastedRows(value){
   const upper=lines[sourceLine],lyric=lines[sourceLine+1];
   if(row.kind!=="chords"||row.layout!=="stacked"||!chordRow(upper)||
     row.lyricLine!==lyric||upper.includes("\t")||!lyric||upper.length>512||lyric.length>512)return [];
-  return [{sourceLine,upper,lyric,anchors:row.anchors}];
+  return [{sourceLine,upper,lyric,anchors:row.anchors,stops:lyricBoundaries(lyric)}];
  }).slice(0,300);
 }
 
@@ -17,14 +33,14 @@ function applyPastedPositions(value,rows,positions){
  if(!Array.isArray(positions)||positions.length!==rows.length)throw Error("No se pudieron medir los acordes pegados.");
  const pieces=value.split(/(\r\n|\r|\n)/);
  for(let i=rows.length-1;i>=0;i--){
-  const {sourceLine,lyric,anchors}=rows[i],at=sourceLine*2,offsets=positions[i];
+  const {sourceLine,lyric,anchors,stops}=rows[i],at=sourceLine*2,offsets=positions[i];
   if(!Array.isArray(offsets)||offsets.length!==anchors.length)throw Error("Posiciones de acordes incompletas.");
   const expected=anchors.map((a,j)=>{
    const position=offsets[j];
    // An intentional chord after the line may retain its original free position.
    if(!Number.isInteger(position)||position<0||(position>lyric.length&&position!==a.position)||
       (j>0&&position<offsets[j-1])||
-      (position>0&&position<lyric.length&&/[\uDC00-\uDFFF]/.test(lyric[position])))
+      (position<=lyric.length&&!stops.includes(position)))
     throw Error("Posición de acorde inválida.");
    return {position,chord:a.chord};
   });
@@ -53,10 +69,7 @@ function measurePastedScore(rows){
  if(!ctx)throw Error("No se pudo medir el texto pegado.");
  ctx.font='40px Roboto, Arial, sans-serif';
  const width=text=>ctx.measureText(text).width;
- const segmenter=typeof Intl.Segmenter==="function"?new Intl.Segmenter("es",{granularity:"grapheme"}):null;
- return rows.map(({upper,lyric,anchors})=>{
-  const stops=segmenter?Array.from(segmenter.segment(lyric),item=>item.index):Array.from(lyric).reduce((all,c)=>{all.push(all[all.length-1]+c.length);return all;},[0]).slice(0,-1);
-  stops.push(lyric.length);
+ return rows.map(({upper,lyric,anchors,stops})=>{
   const widths=stops.map(i=>width(lyric.slice(0,i)));
   return anchors.map(({position})=>{
    const x=width(upper.slice(0,position)),end=widths[widths.length-1];

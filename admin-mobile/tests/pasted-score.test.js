@@ -28,4 +28,12 @@ const moved=applyPastedPositions(dual,pastedRows(dual),[[8,22]]);
 assert.deepEqual(sourceRows(moved)[0].row.anchors,[{position:8,chord:"C#m"},{position:22,chord:"A"}]);
 assert.equal(sourceRows(moved)[0].row.lyricLine,"Te abro de par en par las puertas");
 assert.doesNotMatch(measurePastedRequest({id:2,rows:[{lyric:"</script>"}]}),/<\/script>/);
+const accented="      G\nMari\u0301a canta";
+assert.throws(()=>applyPastedPositions(accented,pastedRows(accented),[[4]]),/inválida/);
+assert.equal(applyPastedPositions(accented,pastedRows(accented),[[5]]),"Mari\u0301(G)a canta");
+const originalSegmenter=Intl.Segmenter;
+try{
+ Intl.Segmenter=undefined;
+ assert.ok(!pastedRows(accented)[0].stops.includes(4));
+}finally{Intl.Segmenter=originalSegmenter;}
 console.log("Pasted score preserves lyric text, musical symbols, original inline anchors and line endings.");
