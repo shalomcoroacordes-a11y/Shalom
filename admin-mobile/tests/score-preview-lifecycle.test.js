@@ -18,12 +18,12 @@ const modules={
  "../chord-notation":{displayRows:r=>r},"react-native-webview":{WebView:"WebView"},
  "../web-score-html":{scoreHtml:rows=>JSON.stringify(rows)},"../score-reader-assets":{},
  "../position-edit":{editorDocument:html=>"editor:"+html,script:"gesture"},
- "../score-preview-viewport":actual("score-preview-viewport")
+ "../pasted-score":actual("pasted-score"),"../score-preview-viewport":actual("score-preview-viewport")
 };
 const mod={exports:{}};
 new Function("require","module",fs.readFileSync(path.join(__dirname,"../src/components/ScorePreview.js"),"utf8"))(name=>{assert.ok(name in modules,name);return modules[name]},mod);
 const events=[],injected=[];
-const render=value=>{cursor=0;return mod.exports({value,embedded:true,onPosition:m=>events.push(m.type),onSelection:m=>events.push(m.type),onReady:r=>events.push(r)});};
+const render=(value,pasteRequest)=>{cursor=0;return mod.exports({value,embedded:true,onPosition:m=>events.push(m.type),onSelection:m=>events.push(m.type),onReady:r=>events.push(r),pasteRequest,onPastedPositions:m=>events.push(m.type)});};
 const message=(view,data)=>view.props.onMessage({nativeEvent:{data:JSON.stringify(data)}});
 const old=render("G"),current=render("D");
 assert.notEqual(old.props.key,current.props.key);
@@ -34,6 +34,11 @@ assert.deepEqual(events,[]);assert.deepEqual(injected,[]);
 current.props.onLoadEnd();assert.deepEqual(injected,["gesture"]);
 message(current,{type:"position-editor-ready",available:true});message(current,{type:"lyric-selected",row:0,position:1});
 assert.deepEqual(events,[true,"lyric-selected"]);
-current.props.onRenderProcessGone();assert.deepEqual(events,[true,"lyric-selected",false]);
+const requested=render("D",{id:9,rows:[]});
+assert.equal(requested.props.key,current.props.key);
+assert.ok(injected[1].includes("measurePastedScore"));
+message(requested,{type:"pasted-score-positions",id:9,positions:[]});
+assert.deepEqual(events,[true,"lyric-selected","pasted-score-positions"]);
+current.props.onRenderProcessGone();assert.deepEqual(events,[true,"lyric-selected","pasted-score-positions",false]);
 assert.equal(render("D").type,"View");
 console.log("Admin native score preview: bounded layout, stale events isolated, current readiness and fallback verified.");
