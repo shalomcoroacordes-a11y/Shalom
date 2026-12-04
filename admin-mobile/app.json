@@ -3,12 +3,12 @@
     "name": "SHALOM Admin",
     "slug": "shalom-admin",
     "scheme": "shalomadmin",
-    "version": "0.1.12",
+    "version": "0.1.13",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.shalomcoroacordes.admin",
-      "versionCode": 13,
+      "versionCode": 14,
       "edgeToEdgeEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",

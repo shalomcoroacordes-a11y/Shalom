@@ -9,9 +9,9 @@ permissions:
   contents: read
   actions: read
 env:
-  BASELINE_VERSION: "0.1.11"
-  BASELINE_CODE: "12"
-  CANDIDATE_CODE: "13"
+  BASELINE_VERSION: "0.1.12"
+  BASELINE_CODE: "13"
+  CANDIDATE_CODE: "14"
 concurrency:
   group: shalom-admin-upgrade-rehearsal-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -82,7 +82,7 @@ jobs:
           mkdir -p assets
           cp ../mobile/assets/icon.png assets/icon.png
           cp ../mobile/assets/adaptive-foreground.png assets/adaptive-foreground.png
-      - name: Verify candidate v0.1.12 and versionCode 13
+      - name: Verify candidate v0.1.13 and versionCode 14
         run: node ../scripts/verify-native-lock.cjs .
       - name: Generate official-package Android project
         run: npx expo prebuild --platform android --non-interactive --no-install
@@ -93,15 +93,15 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleRelease
-      - name: Download actual official v0.1.11 APK
+      - name: Download actual official v0.1.12 APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/shalom-upgrade"
-          gh release download admin-v0.1.11 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'SHALOM-Admin-v0.1.11.apk' --dir "$RUNNER_TEMP/shalom-upgrade"
-          test -s "$RUNNER_TEMP/shalom-upgrade/SHALOM-Admin-v0.1.11.apk"
+          gh release download admin-v0.1.12 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'SHALOM-Admin-v0.1.12.apk' --dir "$RUNNER_TEMP/shalom-upgrade"
+          test -s "$RUNNER_TEMP/shalom-upgrade/SHALOM-Admin-v0.1.12.apk"
       - name: REQUIRE matching real certificate, package and versionCode
         run: bash scripts/verify-upgrade-candidate.sh
       - name: Preserve VERIFIED rehearsal candidate as temporary artifact only
@@ -119,7 +119,7 @@ jobs:
           fi
           sudo chmod a+rw /dev/kvm
           ls -l /dev/kvm
-      - name: Rehearse 0.1.11 to 0.1.12 on emulator with adb install -r
+      - name: Rehearse 0.1.12 to 0.1.13 on emulator with adb install -r
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
