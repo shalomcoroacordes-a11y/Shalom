@@ -22,7 +22,7 @@ const {sendRequest}=require("./src/requests");
 const RequestScreen=require("./src/request-screen-ui");
 const SettingsScreen=require("./src/settings-screen-ui");
 const {MoreScreen,ExploreScreen,AlbumsScreen}=require("./src/exploration-screens-ui");
-const {ArtistDetailScreen,countLabel}=require("./src/artist-detail-ui");
+const {ArtistDetailScreen,countLabel,createArtistView,rememberArtistOffset}=require("./src/artist-detail-ui");
 const {FAVORITES_KEY,parseFavorites,hasFavorite}=require("./src/favorites");
 const HomeScreen=require("./src/home-screen-ui");
 const PersonalCollectionsScreen=require("./src/personal-ui");
@@ -137,6 +137,14 @@ function AppScreen() {
  // The reader is mounted in a different ScrollView. Supply the saved offset
  // when the Cantos list mounts again; reading never writes the list's position.
  const songListOffset=useMemo(()=>({x:0,y:songListVisible?songListY.current:0}),[songListVisible]);
+ // Back restores the same route object. Fresh presentations start at the top.
+ const artistViews=useRef(new WeakMap());
+ const artistView=useMemo(()=>{
+  if(detail?.type!=="artist")return null;
+  if(!artistViews.current.has(detail))artistViews.current.set(detail,createArtistView());
+  return artistViews.current.get(detail);
+ },[detail]);
+ const artistOffset=useMemo(()=>artistView?{x:0,y:artistView.y}:undefined,[artistView]);
  const [artistTypeFilter,setArtistTypeFilter]=useState("");
  const [medleyTypeFilter,setMedleyTypeFilter]=useState("");
  const [folderType,setFolderType]=useState("");
@@ -425,7 +433,8 @@ function AppScreen() {
  }
 
  function renderArtistDetail(a){
-  return h(ArtistDetailScreen,{artist:a,model,styles:S,ui:{label,title,Btn,SongRow,EntityRow},
+  return h(ArtistDetailScreen,{artist:a,model,styles:S,ui:{label,title,Btn,EntityRow},
+   view:artistView,likedIds,savedIcon:HOME_IMAGES["heart-filled"],
    openSong:selectSong,openLink:openWeb,openAlbum:id=>openDetail({type:"album",id}),
    showAll:()=>{setCountLimit(80);openDetail({type:"artistSongs",id:a.id});}});
  }
@@ -552,9 +561,10 @@ function AppScreen() {
   }):null,
   !loaded?h(View,{style:{flex:1,justifyContent:"center"}},h(ActivityIndicator,{color:C.green})):
   h(ScrollView,{ref:readerScrollRef,key:detail?detail.type+":"+detail.id:tab==="Canciones"&&settingsOpen?"Canciones:Configuración":tab,style:{flex:1},
-   contentOffset:songListVisible?songListOffset:undefined,
-   onScroll:songListVisible?e=>{songListY.current=Math.max(0,e.nativeEvent.contentOffset.y);}:undefined,
-   scrollEventThrottle:songListVisible?16:undefined,
+   contentOffset:songListVisible?songListOffset:artistOffset,
+   onScroll:songListVisible?e=>{songListY.current=Math.max(0,e.nativeEvent.contentOffset.y);}:
+    artistView?e=>rememberArtistOffset(artistView,"y",e.nativeEvent.contentOffset.y):undefined,
+   scrollEventThrottle:songListVisible||artistView?16:undefined,
    contentContainerStyle:immersiveActive?S.immersivePage:isReader?S.multiPage:S.page,
    keyboardShouldPersistTaps:"handled",onLayout:e=>{const height=Math.floor(e.nativeEvent.layout.height);setReaderViewport(v=>v===height?v:height);}},
    h(ReaderScroll.Provider,{value:readerScrollRef},h(ReaderViewport.Provider,{value:readerViewport},settingsOpen?renderSettings():!isReader&&tab!=="Mis colecciones"?h(MotionEntrance,null,page):page)),h(View,{style:{height:27}})),

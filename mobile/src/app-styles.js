@@ -32,6 +32,22 @@ module.exports=function createAppStyles(C,MONO){
  librarySubtitle:{fontSize:11,color:C.muted,marginBottom:7},
  libraryFavoriteRail:{flexDirection:"row",gap:9,paddingBottom:3},
 
+ // Artist profile. Decorations never consume the header's text width.
+ artistProfile:{gap:16},
+ artistHero:{gap:7,padding:17,borderRadius:18,overflow:"hidden",backgroundColor:"#192B2B"},
+ artistName:{fontSize:type.hero,fontWeight:"900",color:C.text},
+ artistWatermark:{position:"absolute",right:10,top:0,fontSize:76,fontWeight:"900",color:C.green,opacity:.1},
+ artistLink:{minHeight:44,alignSelf:"flex-start",justifyContent:"center",paddingHorizontal:4},
+ artistLinkText:{color:C.pale,fontSize:type.body,fontWeight:"700"},
+ artistSong:{minHeight:52,flexDirection:"row",alignItems:"center",gap:11,paddingHorizontal:4,
+  paddingVertical:8,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:C.border},
+ artistSongTitle:{flex:1,minWidth:0},
+ artistSaved:{width:16,height:16,tintColor:C.green},
+ artistAlbumRail:{gap:12,paddingBottom:8},
+ artistAlbumTile:{width:120,gap:6,minHeight:44},
+ artistAlbumCover:{width:120,aspectRatio:1,borderRadius:12},
+ artistBioMeasure:{position:"absolute",left:0,right:0,top:0,opacity:0},
+
  songReaderIntro:{paddingHorizontal:2,paddingTop:4,paddingBottom:10,gap:7},
  songReaderKicker:{color:C.green,fontWeight:"900",letterSpacing:1.5,fontSize:11},
  songReaderTitleRow:{flexDirection:"row",alignItems:"center",gap:10},

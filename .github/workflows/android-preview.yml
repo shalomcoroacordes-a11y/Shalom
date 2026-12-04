@@ -82,7 +82,7 @@ jobs:
           config.expo.android.package='com.shalomcoroacordes.cancionero.preview';
           config.expo.ios.bundleIdentifier='com.shalomcoroacordes.cancionero.preview';
           // Preview builds have their own version history. Upgrade older tests in place.
-          config.expo.android.versionCode=Math.max(config.expo.android.versionCode,57);
+          config.expo.android.versionCode=Math.max(config.expo.android.versionCode,58);
           fs.writeFileSync(file,JSON.stringify(config,null,2)+'\n');
           if(config.expo.android.package==='com.shalomcoroacordes.cancionero')
             throw new Error('La APK de prueba nunca debe reemplazar la aplicación real');
