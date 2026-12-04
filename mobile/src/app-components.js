@@ -1,8 +1,7 @@
 // Componentes compartidos de SHALOM Android: presentacion sin navegacion ni datos.
 const React=require("react");
-const {useState}=React;
 const {View,Text,TextInput,Pressable,ScrollView,Image}=require("react-native");
-const {names,typeLabel,safeWebUrl}=require("./catalog");
+const {names,typeLabel}=require("./catalog");
 const h=React.createElement;
 
 module.exports=function createAppComponents({styles:S,colors:C,images:HOME_IMAGES,InitialCover}){
@@ -42,13 +41,6 @@ function EntityRow({item,onPress,description,kind}) {
    label(item.name||item.title||"Sin nombre",S.listTitle),
    label(description||"Abrir detalles",S.rowMeta)),
   label("›",S.rowArrow));
-}
-function Photo({url,labelText}) {
- const uri=safeWebUrl(url);
- const [failed,setFailed]=useState(false);
- if(!uri||failed)return h(View,{style:S.photoPlaceholder},
-   label((labelText||"♪").trim().slice(0,2).toUpperCase(),S.photoLetter));
- return h(Image,{source:{uri},style:S.photo,onError:()=>setFailed(true)});
 }
 function AppSectionHeader({section,onBack,onSettings}){
  return h(View,{style:S.sectionTopBar},
@@ -106,5 +98,5 @@ function SectionEmpty({message}){
   label(message,S.repEmptyText));
 }
 
- return Object.freeze({label,type,inputField,Btn,Card,Chip,SongRow,EntityRow,Photo,AppSectionHeader,AppDetailHeader,SectionHero,SectionFilterBar,SectionSearch,SectionListCard,SectionEmpty});
+ return Object.freeze({label,type,inputField,Btn,Card,Chip,SongRow,EntityRow,AppSectionHeader,AppDetailHeader,SectionHero,SectionFilterBar,SectionSearch,SectionListCard,SectionEmpty});
 };

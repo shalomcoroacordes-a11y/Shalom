@@ -46,7 +46,7 @@ function searchHomeSongs(model,query="",limit=6){
 // Keep the original distinction between a closed detail (null) and a missing record (undefined).
 function selectDetailRecords(model,detail){
  const active=detail?.type==="song"?model.songs.find(s=>s.id===detail.id):null;
- const focusedArtist=detail?.type==="artist"?model.artistMap.get(detail.id):null;
+ const focusedArtist=(detail?.type==="artist"||detail?.type==="artistSongs")?model.artistMap.get(detail.id):null;
  const focusedAlbum=detail?.type==="album"?model.albumMap.get(detail.id):null;
  const focusedMedley=detail?.type==="medley"?model.medleys.find(x=>x.id===detail.id):null;
  const focusedRepertoire=detail?.type==="repertoire"?model.repertoires.find(x=>x.id===detail.id):null;
