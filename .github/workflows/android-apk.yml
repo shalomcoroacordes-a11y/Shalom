@@ -19,12 +19,12 @@ concurrency:
   group: shalom-android-apk
   cancel-in-progress: true
 env:
-  BASELINE_VERSION: "0.4.31"
-  BASELINE_CODE: "54"
-  CANDIDATE_CODE: "55"
+  BASELINE_VERSION: "0.4.32"
+  BASELINE_CODE: "55"
+  CANDIDATE_CODE: "56"
 jobs:
   build-apk:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.32') && inputs.publish_official == true && github.sha == inputs.approved_sha
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.33') && inputs.publish_official == true && github.sha == inputs.approved_sha
     permissions:
       contents: write
       actions: read
@@ -90,7 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/shalom-upgrade"
-          gh release download android-v0.4.31 --pattern "SHALOM-Android-v0.4.31.apk" --dir "$RUNNER_TEMP/shalom-upgrade"
+          gh release download "android-v${BASELINE_VERSION}" --pattern "SHALOM-Android-v${BASELINE_VERSION}.apk" --dir "$RUNNER_TEMP/shalom-upgrade"
           bash scripts/verify-upgrade-candidate.sh
       - name: Enable emulator acceleration
         run: |
@@ -130,6 +130,6 @@ jobs:
             echo "::error::La versión ya existe. No se sobrescribe una APK publicada."
             exit 1
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" "$APK" --title "SHALOM Android v${VERSION}" --notes "Inicio más claro, búsqueda en cada sección cuando corresponde y navegación en Cantos que conserva el lugar en la lista. Esta APK actualiza SHALOM Pública sin desinstalar."
+            gh release create "$TAG" --target "$GITHUB_SHA" "$APK" --title "SHALOM Android v${VERSION}" --notes "El buscador prioriza títulos y encuentra frases entre renglones. Se corrige la etiqueta de figuras al transportar con capo y la impresión desde Cantos conserva el tono original. Esta APK actualiza SHALOM Pública sin desinstalar."
           fi
 
