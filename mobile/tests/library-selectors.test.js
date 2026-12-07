@@ -72,8 +72,35 @@ const appSource=require("node:fs").readFileSync("App.js","utf8");
 assert.ok(appSource.includes("selectDetailRecords(model,detail)"));
 assert.ok(appSource.includes("selectActionSong(model,actionSongId)"));
 
+const score="    G/B       C\r\nSeñor (D) ten  \r\n[CORO]\r\n   (Em7) piedad (voz suave)\r\n  F#7    Bb";
+const ranked=buildCatalog({songs:[
+ ...Array.from({length:7},(_,i)=>({id:"mention-"+i,title:"Canto "+i,lyrics:"Damos Gloria a Dios",song_type:"catolico"})),
+ {id:"gloria",title:"Glória",lyrics:"",song_type:"catolico",tone:"Eb"},
+ {id:"prefix",title:"Gloria eterna",lyrics:"",song_type:"catolico"},
+ {id:"score",title:"Súplica",lyrics:score,song_type:"catolico"},
+]});
+const ids=songs=>songs.map(s=>s.id);
+assert.deepEqual(ids(searchHomeSongs(ranked,"GLORIA",6)),["gloria","prefix","mention-0","mention-1","mention-2","mention-3"]);
+assert.deepEqual(ids(filterSongs(ranked,{query:"GLORIA"})).slice(0,6),ids(searchHomeSongs(ranked,"GLORIA")));
+assert.deepEqual(ids(filterSongs(ranked,{query:"gloria",onlyLiked:true,likedSet:new Set(["prefix","mention-0"])})),["prefix","mention-0"]);
+for(const find of [query=>searchHomeSongs(ranked,query),query=>filterSongs(ranked,{query})]){
+ assert.deepEqual(ids(find(" SENOR   TEN \n PIEDAD ")),["score"]);
+ assert.deepEqual(ids(find("voz suave")),["score"],"Conservar las indicaciones que el lector muestra");
+ for(const token of ["Em7","F#7","G/B","coro"])assert.deepEqual(find(token),[],"No buscar notación musical: "+token);
+}
+assert.equal(ranked.songs.find(s=>s.id==="score").lyrics,score,"No modificar ninguna letra original");
+assert.deepEqual(ids(filterSongs(ranked,{query:"Eb"})),["gloria"],"Cantos aún admite buscar por tono");
+
 let reads=0;
 const previewModel={songs:Array.from({length:1000},(_,i)=>({id:String(i),get title(){reads++;return "Canto "+i},lyrics:"Gloria",_artists:[],_categories:[]}))};
-assert.equal(searchHomeSongs(previewModel,"Gloria",6).length,6);assert.equal(reads,6,"Stop after filling the six preview matches");
-assert.deepEqual(searchHomeSongs(previewModel,"Gloria",0),[]);assert.equal(reads,6);
-assert.equal(searchHomeSongs(previewModel,"Gloria",-1).length,999,"Preserve slice semantics");
+assert.deepEqual(ids(searchHomeSongs(previewModel,"Gloria",6)),["0","1","2","3","4","5"]);
+assert.equal(reads,1000,"No dejar oculto un título exacto por coincidencias débiles tempranas");
+assert.deepEqual(searchHomeSongs(previewModel,"Gloria",0),[]);assert.equal(reads,1000);
+assert.equal(searchHomeSongs(previewModel,"Gloria",-1).length,999,"Preservar la selección de Array.slice");
+const changing=previewModel.songs[0];
+changing.lyrics="Nueva frase";
+assert.deepEqual(ids(searchHomeSongs(previewModel,"Nueva frase")),["0"],"No conservar un índice obsoleto");
+let exactReads=0;
+const exactModel={songs:Array.from({length:100},(_,i)=>({id:String(i),get title(){exactReads++;return "Gloria"}}))};
+assert.equal(searchHomeSongs(exactModel,"Gloria",6).length,6);
+assert.equal(exactReads,6,"Se puede terminar temprano cuando ya no puede mejorar el rango");
