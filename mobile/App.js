@@ -469,7 +469,8 @@ function AppScreen() {
   );
  }
  const {shareSong,printSong,checkSongOffline,openSongVideo}=createSongReaderActions({
-  Share,Print,Alert,openWeb,manualSync,copy,model,network,transpose,capo,showReaderCues
+  Share,Print,Alert,openWeb,manualSync,copy,model,network,showReaderCues,
+  reader:active?{songId:active.id,transpose,capo}:null
  });
  async function addSongLocally(song,kind,choice){
   const checked=resolveAddChoice(song,model.versionsForSong(song.id),kind,choice);
