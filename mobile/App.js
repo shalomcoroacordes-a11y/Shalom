@@ -112,7 +112,9 @@ function AppScreen() {
  const [error,setError]=useState("");
  const [tab,setTab]=useState("Inicio");
  const [navWidth,setNavWidth]=useState(0);
+ // Each history entry owns the musical controls of that visit, even for the same song ID.
  const [detail,setDetail]=useState(null);
+ const {transpose=0,capo="none"}=detail||{};
  const [lastRead,setLastRead]=useState(null);
  const lastReadRef=useRef(lastRead);
  lastReadRef.current=lastRead;
@@ -140,8 +142,6 @@ function AppScreen() {
  const [medleyTypeFilter,setMedleyTypeFilter]=useState("");
  const [folderType,setFolderType]=useState("");
  const [folderId,setFolderId]=useState("");
- const [transpose,setTranspose]=useState(0);
- const [capo,setCapo]=useState("none");
  const [readerFont,setReaderFont]=useState(15);
  const [readerViewport,setReaderViewport]=useState(0);
  const readerScrollRef=useRef(null);
@@ -216,7 +216,11 @@ function AppScreen() {
    setCategoryId,setSectionSearchOpen,setOnlyLiked
   });
  }
- function openDetail(next){if(!detail&&personalReading)setImmersive(false);navigateDetail(next,{detail,detailHistoryRef},{setDetail});}
+ function openDetail(next){
+  if(!detail&&personalReading)setImmersive(false);
+  setCapoExpanded(false);
+  navigateDetail(next,{detail,detailHistoryRef},{setDetail});
+ }
  function rememberRead(next){lastReadRef.current=next;setLastRead(next);setMetadata("last_read",JSON.stringify(next)).catch(()=>{});}
  const personalEditsRef=useRef(null);
  if(!personalEditsRef.current)personalEditsRef.current=createPersonalEditController({
@@ -240,9 +244,9 @@ function AppScreen() {
   }
  });
  const {exportBackup:exportMyPersonalBackup,restoreBackup:restoreMyPersonalBackup}=backupControllerRef.current;
- function selectSong(song){openDetail({type:"song",id:song.id,from:tab});rememberRead({type:"song",id:song.id});setTranspose(0);setCapo("none");setCapoExpanded(false);}
- function selectMedley(medley){openDetail({type:"medley",id:medley.id,from:tab});rememberRead({type:"medley",id:medley.id});setTranspose(0);}
- function selectRepertoire(rep){openDetail({type:"repertoire",id:rep.id,from:tab});setTranspose(0);}
+ function selectSong(song){openDetail({type:"song",id:song.id,from:tab});rememberRead({type:"song",id:song.id});}
+ function selectMedley(medley){openDetail({type:"medley",id:medley.id,from:tab});rememberRead({type:"medley",id:medley.id});}
+ function selectRepertoire(rep){openDetail({type:"repertoire",id:rep.id,from:tab});}
  function back(){
   return handleBack({
    profileMenuOpen,actionSongId,immersiveActive,settingsOpen,detail,capoExpanded,
@@ -453,8 +457,11 @@ function AppScreen() {
   );
  }
  // El tono cambia inmediatamente, sin mostrar menús ni enviar datos a la nube.
- function adjustTone(step){setTranspose(v=>Math.max(-11,Math.min(11,v+step)));}
- function resetTone(){setTranspose(0);setCapo("none");}
+ function adjustTone(step){
+  setDetail(current=>current?{...current,transpose:Math.max(-11,Math.min(11,(current.transpose??0)+step))}:current);
+ }
+ function setCapo(value){setDetail(current=>current?.type==="song"?{...current,capo:value}:current);}
+ function resetTone(){setDetail(current=>current?{...current,transpose:0,capo:"none"}:current);}
  function renderToneStepper(text,compact=false){
   return h(View,{style:[S.songToneStepper,compact&&S.songToneStepperCompact]},
    h(Pressable,{style:S.songToneStepButton,onPress:()=>adjustTone(-1),
@@ -478,7 +485,7 @@ function AppScreen() {
   if(result.added)await savePersonal(result.store,{notice:"Agregado a tu "+({misa:"misa",popurri:"popurrí",repertorio:"repertorio"}[kind]||"colección")+" personal"});
   return result;
  }
- function renderSongDetail(song){return h(SongReader,{key:String(song.id),song,versionOptions:model.versionsForSong(song.id),relatedOptions:model.relatedForSong(song.id),onOpenRelated:selectSong,onSelectVersion:next=>{setDetail({...detail,id:next.id});rememberRead({type:"song",id:next.id});setTranspose(0);setCapo("none");setCapoExpanded(false);},S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues,setShowReaderCues,immersiveActive,onToggleFullscreen:toggleFullscreen,notationMode,renderNotationControl});}
+ function renderSongDetail(song){return h(SongReader,{key:String(song.id),song,versionOptions:model.versionsForSong(song.id),relatedOptions:model.relatedForSong(song.id),onOpenRelated:selectSong,onSelectVersion:next=>{setDetail(current=>({...current,id:next.id,transpose:0,capo:"none"}));rememberRead({type:"song",id:next.id});setCapoExpanded(false);},S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues,setShowReaderCues,immersiveActive,onToggleFullscreen:toggleFullscreen,notationMode,renderNotationControl});}
  function renderRequest(){
   return h(RequestScreen,{
    styles:S,online:network.online,sending,
@@ -523,7 +530,7 @@ function AppScreen() {
      Alert.alert("Opciones de lectura","Elige una acción.",[
       {text:"Compartir",onPress:shareMultiReading},
       {text:"Pantalla completa",onPress:()=>setImmersive(true)},
-      {text:"Tono original",onPress:()=>{setTranspose(0);setCapo("none")}},
+      {text:"Tono original",onPress:resetTone},
       {text:"Cancelar",style:"cancel"}]),accessibilityRole:"button",accessibilityLabel:active?"Opciones de canción":"Opciones de lectura"},
      h(Image,{source:HOME_IMAGES.dots,style:S.headerActionIcon,resizeMode:"contain"}))):
   !immersiveActive&&!detail&&!settingsOpen&&["Artistas","Categorías","Popurrís","Álbumes","Explorar","Más","Respaldo"].includes(tab)?h(View,{style:S.repTopBar},
