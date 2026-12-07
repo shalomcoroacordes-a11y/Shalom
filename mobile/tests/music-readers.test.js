@@ -16,7 +16,7 @@ vm.runInNewContext(fs.readFileSync("src/music-readers-ui.js","utf8"),{module:mod
   if(name==="./song-versions-core")return require("../src/song-versions-core");
  if(name==="react")return{createElement:h,useState};
  if(name==="react-native")return {View:"View",Text:"Text",Pressable:"Pressable",Image:"Image",Alert:{alert:(...args)=>calls.push(["alert",...args])}};
- if(name==="./chords")return{parseSong:(lyrics,shift,includeAnchors)=>{calls.push(["parse",lyrics,shift]);return chords.parseSong(lyrics,shift,includeAnchors)},transposeOne:(tone,shift)=>tone+"+"+shift};
+ if(name==="./chords")return{parseSong:(lyrics,shift,includeAnchors)=>{calls.push(["parse",lyrics,shift]);return chords.parseSong(lyrics,shift,includeAnchors)},transposeOne:chords.transposeOne};
  if(name==="./reader-notation")return require("../src/reader-notation");
  if(name==="./catalog")return{names:()=>"Coro",safeWebUrl:url=>url};
  if(name==="./favorites")return{hasFavorite:()=>true};
@@ -73,3 +73,29 @@ tree=render(()=>SongReader(props));let scoreCall=calls.filter(x=>x[0]==="aligned
 find(tree,n=>n.type==="Pressable"&&n.children.some(c=>c.props?.text==="Ajustar al ancho")).props.onPress();
 tree=render(()=>SongReader({...props,notationMode:"es"}));continuous=calls.filter(x=>x[0]==="aligned").at(-1)[4];assert.equal(continuous.fitMode,"width");
 continuous.onFontSizeChange(20);tree=render(()=>SongReader({...props,notationMode:"roman"}));scoreCall=calls.filter(x=>x[0]==="aligned").at(-1);assert.equal(scoreCall[2],20);assert.equal(scoreCall[4].fitMode,"manual");
+
+
+// The capo label must use the same transposition as the score, not the catalog key.
+const capoSong={...song,_studio:null,tone:"D",lyrics:"D      A\nCantemos",capo_key:"C",
+ _capos:[{id:"alternative",capo_position:4,capo_key:"Bb"}]};
+const figureCases=[
+ {capo:"main",transpose:0,sounded:"D",label:"Capo 2 · Figuras en C",firstChord:"C"},
+ {capo:"main",transpose:2,sounded:"E",label:"Capo 2 · Figuras en D",firstChord:"D"},
+ {capo:"main",transpose:-2,sounded:"C",label:"Capo 2 · Figuras en A#",firstChord:"A#"},
+ {capo:"alternative",transpose:2,sounded:"E",label:"Capo 4 · Figuras en C",firstChord:"C"},
+ {capo:"none",transpose:2,sounded:"E",label:null,firstChord:"E"},
+];
+for(const {capo,transpose,sounded,label:expectedLabel,firstChord} of figureCases){
+ reset();calls.length=0;
+ tree=render(()=>SongReader({...props,song:capoSong,capo,transpose}));
+ assert.ok(find(tree,n=>n.props.text===sounded));
+ assert.equal(find(tree,n=>n.props.text?.includes("Figuras en"))?.props.text??null,expectedLabel);
+ assert.equal(calls.filter(x=>x[0]==="aligned").at(-1)[1].find(r=>r.kind==="chords").anchors[0].chord,firstChord);
+}
+const minor={...capoSong,tone:"Am",capo_key:"G",lyrics:"Am     Em\nCantemos"};
+reset();calls.length=0;tree=render(()=>SongReader({...props,song:minor,transpose:0}));
+assert.ok(find(tree,n=>n.props.text==="Capo 2 · Figuras en Gm"));
+assert.equal(calls.filter(x=>x[0]==="aligned").at(-1)[1].find(r=>r.kind==="chords").anchors[0].chord,"Gm");
+reset();tree=render(()=>SongReader({...props,song:{...capoSong,capo_key:""},transpose:2}));
+assert.ok(find(tree,n=>n.props.text==="Capo 2"));
+assert.equal(find(tree,n=>n.props.text?.includes("Figuras en")),null);
