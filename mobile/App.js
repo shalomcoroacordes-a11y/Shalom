@@ -131,6 +131,8 @@ function AppScreen() {
  const [typeFilter,setTypeFilter]=useState("");
  const [categoryId,setCategoryId]=useState("");
  const [repertoireFilter,setRepertoireFilter]=useState("todos");
+ const [repertoireView,setRepertoireView]=useState("list");
+ const [agendaDate,setAgendaDate]=useState(null);
  const [sectionSearchOpen,setSectionSearchOpen]=useState(false);
  const [libraryFiltersVisible,setLibraryFiltersVisible]=useState(true);
  const songListY=useRef(0);
@@ -210,6 +212,7 @@ function AppScreen() {
  }
  function goTab(next,options={}){
   if(next==="Canciones")resetSongListScroll();
+  if(next==="Repertorios"&&options.agenda)setRepertoireView("agenda");
   navigateTab(next,options,{tab,tabHistoryRef,detailHistoryRef,personalNavRef},{
    setProfileMenuOpen,setProfileEditNonce,setPersonalFilter,setActionSongId,setSettingsOpen,setImmersive,setTab,setDetail,
    setCountLimit,setFolderType,setFolderId,setQuery,setTypeFilter,setArtistTypeFilter,setMedleyTypeFilter,
@@ -343,7 +346,7 @@ function AppScreen() {
   return h(ExploreScreen,{S,SectionHero,SectionListCard,goTab});
  }
 
- function renderRepertoires(){return h(RepertoiresScreen,{S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,setQuery,selectRepertoire,copy,requestForm,setRequestTitle});}
+ function renderRepertoires(){return h(RepertoiresScreen,{S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,setQuery,selectRepertoire,copy,requestForm,setRequestTitle,repertoireView,setRepertoireView,agendaDate,setAgendaDate});}
  async function shareMultiReading(){
   const medley=detail?.type==="medley"?focusedMedley:null;
   const rep=detail?.type==="repertoire"?focusedRepertoire:null;

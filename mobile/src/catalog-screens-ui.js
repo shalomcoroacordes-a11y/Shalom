@@ -4,6 +4,7 @@ const {View,Text,TextInput,Pressable,ScrollView,Image}=require("react-native");
 const {normalize,names}=require("./catalog");
 const {matchesSearch}=require("./navigation-core");
 const {filterRepertoires}=require("./repertoire-ui");
+const RepertoireAgenda=require("./repertoire-agenda-ui");
 const {InitialCover}=require("./visual-ui");
 const {LibraryHero,LibrarySearch,LibraryChipRow,LibrarySongRow,LibraryArtistCard}=require("./library-ui");
 const {groupLibrary}=require("./song-versions-core");
@@ -146,7 +147,7 @@ function CategoriesScreen({S,label,type,SectionHero,SectionFilterBar,SectionSear
   );
  }
 
-function RepertoiresScreen({S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,setQuery,selectRepertoire,copy,requestForm,setRequestTitle}){
+function RepertoiresScreen({S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,setQuery,selectRepertoire,copy,requestForm,setRequestTitle,repertoireView="list",setRepertoireView,agendaDate,setAgendaDate}){
   const sections=[
    ["todos","Todos",null],
    ["misa","Misa","mass"],
@@ -159,6 +160,14 @@ function RepertoiresScreen({S,C,HOME_IMAGES,label,model,repertoireFilter,query,s
     h(View,{style:{flex:1,minWidth:0}},
      h(Text,{style:S.repTitle,numberOfLines:1,adjustsFontSizeToFit:true,minimumFontScale:.8},"Repertorios"),
      label("Publicados por SHALOM · Misas, ensayos y celebraciones",S.repSubtitle))),
+   setRepertoireView?h(View,{style:[S.repFilters,{flexWrap:"wrap"}]},
+    ...[["list","Lista"],["agenda","Calendario"]].map(([code,name])=>{
+     const active=repertoireView===code;
+     return h(Pressable,{key:code,style:[S.repFilterChip,active&&S.repFilterActive],accessibilityRole:"button",
+      accessibilityState:{selected:active},onPress:()=>setRepertoireView(code)},label(name,[S.repFilterText,active&&S.repFilterTextActive]));
+    })):null,
+   repertoireView==="agenda"?h(RepertoireAgenda,{repertoires:model.repertoires,dateState:agendaDate,
+    setDateState:setAgendaDate,onOpen:selectRepertoire,downloaded:Boolean(copy?.syncedAt)}):h(View,null,
    h(ScrollView,{horizontal:true,showsHorizontalScrollIndicator:false,
     contentContainerStyle:S.repFilters},
     ...sections.map(([code,name,icon])=>{
@@ -196,7 +205,7 @@ function RepertoiresScreen({S,C,HOME_IMAGES,label,model,repertoireFilter,query,s
     },accessibilityRole:"button",accessibilityLabel:"Sugerir un repertorio al administrador"},
     label("＋",S.repSuggestIcon),
     label("Sugerir un repertorio",S.repSuggestCaption),
-    label("›",S.homeRecentArrow))
+    label("›",S.homeRecentArrow)))
   );
  }
 
