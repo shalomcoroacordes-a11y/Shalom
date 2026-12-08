@@ -1,8 +1,8 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const read=name=>fs.readFileSync(path.join(__dirname,"../.github/workflows",name),"utf8");
-const gate="github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.31-admin-0.1.12') && inputs.publish_official == true && github.sha == inputs.approved_sha";
-const publicGate=gate.replace("release/android-0.4.31-admin-0.1.12","release/android-0.4.32");
+const gate="github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/admin-0.1.13') && inputs.publish_official == true && github.sha == inputs.approved_sha";
+const publicGate=gate.replace("release/admin-0.1.13","release/android-0.4.34");
 const publicRelease=read("android-apk.yml"),admin=read("admin-apk.yml");
 for(const [source,expectedGate] of [[publicRelease,publicGate],[admin,gate]]){
  assert.match(source,/workflow_dispatch:\s*\n\s*inputs:\s*\n\s*publish_official:/);
