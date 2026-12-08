@@ -416,6 +416,13 @@ function AppScreen() {
   return h(View,{style:{paddingVertical:8}},h(Pressable,{style:S.multiOriginalLink,accessibilityRole:"button",onPress:()=>openStudioCollection(plan)},
    label("♫ "+caption+" · "+plan.ready.length+"/"+plan.total,S.multiOriginalText)));
  }
+ function saveLiturgicalDraft(day,slots,choices){
+  try{
+   const result=require("./src/liturgical-calendar").makeMassDraft(personalRef.current,day,slots,choices);
+   savePersonal(result.store,{notice:"Borrador guardado en Mis creaciones"});
+   goTab("Mis colecciones",{personalKind:"misa",personalNav:{view:"editing",folderId:result.folder.id,entryId:result.entry.id,editReturn:"home"}});
+  }catch(error){Alert.alert("No se pudo guardar la misa",error.message);}
+ }
  function copyOfficialLocally(collection,kind){
   try{const result=copyOfficial(personalRef.current,collection,kind,model.songs);savePersonal(result.store,{notice:"Copia guardada en Mis creaciones"});}
   catch(error){Alert.alert("No se pudo copiar",error.message);}
@@ -517,6 +524,7 @@ function AppScreen() {
    :tab==="Respaldo"?h(PersonalBackupScreen,{
       onExport:exportMyPersonalBackup,onPick:pickPersonalBackup,
       onRestore:restoreMyPersonalBackup,onBack:back})
+   :tab==="Liturgia"?h(require("./src/liturgical-planner-ui"),{model,likedIds,onSave:saveLiturgicalDraft,onSource:openWeb,downloaded:Boolean(copy?.syncedAt)})
    :tab==="Solicitar"?renderRequest():tab==="Más"?renderMore():renderHome();
  return h(SafeAreaView,{style:[S.root,{paddingTop:immersiveActive?0:topInset}],edges:["bottom","left","right"]},
   h(StatusBar,{barStyle:"light-content",backgroundColor:C.bg,hidden:immersiveActive,animated:true}),
@@ -533,7 +541,7 @@ function AppScreen() {
       {text:"Tono original",onPress:resetTone},
       {text:"Cancelar",style:"cancel"}]),accessibilityRole:"button",accessibilityLabel:active?"Opciones de canción":"Opciones de lectura"},
      h(Image,{source:HOME_IMAGES.dots,style:S.headerActionIcon,resizeMode:"contain"}))):
-  !immersiveActive&&!detail&&!settingsOpen&&["Artistas","Categorías","Popurrís","Álbumes","Explorar","Más","Respaldo"].includes(tab)?h(View,{style:S.repTopBar},
+  !immersiveActive&&!detail&&!settingsOpen&&["Artistas","Categorías","Popurrís","Álbumes","Explorar","Más","Respaldo","Liturgia"].includes(tab)?h(View,{style:S.repTopBar},
    h(Pressable,{style:S.repTopBack,onPress:()=>back(),accessibilityRole:"button",accessibilityLabel:"Regresar"},
     h(Image,{source:HOME_IMAGES.back,style:S.headerActionIcon,resizeMode:"contain"})),
    h(View,{style:S.repTopBrand},

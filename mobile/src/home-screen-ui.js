@@ -6,6 +6,7 @@ const {normalize,names}=require("./catalog");
 const {personalCounts,officialHighlights}=require("./home-spotlight");
 const {CoverArt}=require("./personal-cover-ui");
 const {repertoireType}=require("./repertoire-ui");
+const {liturgicalDay}=require("./liturgical-calendar");
 function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error}){
   const term=normalize(homeSearch.trim());
   const found=homeMatches;
@@ -20,6 +21,7 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
    }
   }
   const counts=personalCounts(personal,likedIds);
+  const liturgy=liturgicalDay();
   const official=officialHighlights(model,new Date());
   const isRehearsalEvent=kind=>kind==="misa"||kind==="ensayo";
   const featured=official.find(item=>item.type==="repertoire"&&item.date&&isRehearsalEvent(item.kind))||
@@ -58,6 +60,10 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
     ...found.map(song=>h(SongRow,{key:song.id,song,onPress:()=>selectSong(song)})),
     !found.length?label("No se encontraron cantos.",S.empty):null,
     h(Btn,{text:"Ver todos los resultados",secondary:true,onPress:()=>goTab("Canciones",{search:homeSearch})})):null,
+   h(MotionPressable,{style:S.shalomTodayCard,onPress:()=>goTab("Liturgia"),accessibilityRole:"button",accessibilityLabel:"Calendario litúrgico y preparar misa"},
+    h(View,{style:S.todayEntryBody},label("Calendario litúrgico",S.shalomTodayTitle),
+     label(liturgy?[liturgy.label,liturgy.observance].filter(Boolean).join(" · "):"Tiempo litúrgico y preparar misa",S.shalomTodayMeta)),
+    label("›",S.homeRecentArrow)),
    featured?h(View,{style:S.spotifyBlock},
     label("Hoy en SHALOM",S.spotifyHeading),
     h(MotionPressable,{style:S.homeRecentCard,onPress:()=>openOfficial(featured),

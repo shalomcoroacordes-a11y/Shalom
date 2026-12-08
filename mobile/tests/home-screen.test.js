@@ -12,6 +12,7 @@ vm.runInNewContext(fs.readFileSync("src/home-screen-ui.js","utf8"),{module:modul
  if(name==="./home-spotlight")return{personalCounts:()=>({likes:1,medleys:1,masses:1,creations:3}),officialHighlights:model=>model.highlights||[]};
  if(name==="./personal-cover-ui")return{CoverArt:"CoverArt"};
  if(name==="./repertoire-ui")return require("../src/repertoire-ui");
+ if(name==="./liturgical-calendar")return {liturgicalDay:()=>({label:"Adviento"})};
  throw Error(name);
 }});
 const HomeScreen=moduleForTest.exports;
@@ -22,6 +23,7 @@ const screen=HomeScreen(props);
 function tap(label){const node=find(screen,n=>n.props.accessibilityLabel===label);assert.ok(node,label);node.props.onPress()}
 assert.equal(find(screen,n=>n.props.accessibilityLabel==="Abrir Misa: Misa").type,"MotionPressable");
 assert.equal(find(screen,n=>n.props.accessibilityLabel==="Destacado: Ensayar").type,"MotionPressable");
+tap("Calendario litúrgico y preparar misa");assert.deepEqual(calls.at(-1),["goTab","Liturgia"]);
 tap("Abrir Misa: Misa");assert.deepEqual(calls.at(-1),["selectRepertoire",rep]);
 tap("Abrir Popurrí: Alabanza");assert.deepEqual(calls.at(-1),["selectMedley",medley]);
 tap("Continuar con Gloria");assert.deepEqual(calls.at(-1),["selectSong",song]);
