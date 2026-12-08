@@ -107,7 +107,7 @@ jobs:
       - name: Preserve VERIFIED rehearsal candidate as temporary artifact only
         uses: actions/upload-artifact@v4
         with:
-          name: SHALOM-ADMIN-UPGRADE-TEST-0.1.12-${{ github.sha }}
+          name: SHALOM-ADMIN-UPGRADE-TEST-0.1.13-${{ github.sha }}
           path: admin-mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
@@ -132,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SHALOM-ADMIN-0.1.12-UI-${{ github.sha }}
+          name: SHALOM-ADMIN-0.1.13-UI-${{ github.sha }}
           path: ${{ runner.temp }}/shalom-upgrade/screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
