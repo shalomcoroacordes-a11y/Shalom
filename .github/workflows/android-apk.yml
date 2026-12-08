@@ -19,12 +19,12 @@ concurrency:
   group: shalom-android-apk
   cancel-in-progress: true
 env:
-  BASELINE_VERSION: "0.4.32"
-  BASELINE_CODE: "55"
-  CANDIDATE_CODE: "56"
+  BASELINE_VERSION: "0.4.33"
+  BASELINE_CODE: "56"
+  CANDIDATE_CODE: "57"
 jobs:
   build-apk:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.33') && inputs.publish_official == true && github.sha == inputs.approved_sha
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.34') && inputs.publish_official == true && github.sha == inputs.approved_sha
     permissions:
       contents: write
       actions: read
@@ -130,6 +130,6 @@ jobs:
             echo "::error::La versión ya existe. No se sobrescribe una APK publicada."
             exit 1
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" "$APK" --title "SHALOM Android v${VERSION}" --notes "El buscador prioriza títulos y encuentra frases entre renglones. Se corrige la etiqueta de figuras al transportar con capo y la impresión desde Cantos conserva el tono original. Esta APK actualiza SHALOM Pública sin desinstalar."
+            gh release create "$TAG" --target "$GITHUB_SHA" "$APK" --title "SHALOM Android v${VERSION}" --notes "Al usar Atrás, SHALOM recupera el tono y el capo del canto que estabas leyendo. El repertorio conserva su transposición al volver de un canto individual. Esta APK actualiza SHALOM Pública sin desinstalar."
           fi
 
