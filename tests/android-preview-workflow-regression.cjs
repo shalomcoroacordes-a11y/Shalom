@@ -13,6 +13,6 @@ assert.match(preview,/SHALOM Pruebas/);
 assert.match(preview,/assembleRelease/);
 assert.match(preview,/actions\/upload-artifact@v4/);
 assert.doesNotMatch(preview,/gh release|--clobber|contents: write/);
-assert.match(release,/if: github\.ref == 'refs\/heads\/main'/);
+assert.match(release,/if: github\.event_name == 'workflow_dispatch' && \(github\.ref == 'refs\/heads\/main'/);
 assert.doesNotMatch(release,/\.cancionero\.preview/);
 console.log("SHALOM: APK aislada de prueba sin sustitución ni publicación de producción.");

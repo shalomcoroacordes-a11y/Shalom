@@ -22,7 +22,8 @@ assert.match(catalog,/\["otras","Otras","calendar"\]/);
 assert.match(catalog,/const count=Array\.isArray\(rep\.items\)\?rep\.items\.length:0/);
 assert.match(app,/source:HOME_IMAGES\.logo,resizeMode:"contain",style:S\.repTopLogo/);
 assert.match(components,/source:HOME_IMAGES\.logo,resizeMode:"contain",style:S\.sectionHeaderLogo/);
-assert.match(app,/setRepertoireSearchOpen\(v=>!v\)/);
+assert.doesNotMatch(app,/setRepertoireSearchOpen/);
+assert.match(catalog,/h\(TextInput,\{style:S\.repSearchInput,value:query,onChangeText:setQuery/, "Search is inside Repertorios");
 assert.match(catalog,/accessibilityLabel:"Sugerir un repertorio al administrador"/);
 assert.match(catalog,/requestForm\("other"\);setRequestTitle\("Sugerencia de repertorio"\)/);
 assert.deepEqual(require("../mobile/src/navigation-core.js").tabs,

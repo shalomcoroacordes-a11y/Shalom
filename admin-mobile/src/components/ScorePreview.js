@@ -11,8 +11,9 @@ const {scoreHtml}=require("../web-score-html");
 const scoreAssets=require("../score-reader-assets");
 const {editorDocument,script:positionScript}=require("../position-edit");
 const {requestViewport,receiveViewport}=require("../score-preview-viewport");
+const {measurePastedRequest}=require("../pasted-score");
 const h=React.createElement;
-function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0,onZoom,onPosition,onSelection,onReady,notationMode="en",musicalKey=""}){
+function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0,onZoom,onPosition,onSelection,onReady,pasteRequest,onPastedPositions,notationMode="en",musicalKey=""}){
  const [failed,setFailed]=useState(false);
  const web=React.useRef(null);
  const {height}=useWindowDimensions();
@@ -29,6 +30,7 @@ function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0
  const latestSource=React.useRef(source);
  React.useLayoutEffect(()=>{latestSource.current=source;return()=>{latestSource.current=null;};},[source]);
  React.useEffect(()=>setFailed(false),[source]);
+ React.useEffect(()=>{if(pasteRequest)web.current?.injectJavaScript(measurePastedRequest(pasteRequest));},[pasteRequest]);
  function fail(){if(latestSource.current!==source)return;setFailed(true);onReady?.(false);}
  function receive(event){
   if(latestSource.current!==source)return;
@@ -37,6 +39,7 @@ function ScorePreview({value,font=15,embedded=false,fitWidth=true,viewRevision=0
    const previous=viewport.current;
    viewport.current=receiveViewport(previous,message);
    if(previous!==viewport.current)onZoom?.(viewport.current.font);
+   if(message.type==="pasted-score-positions"){onPastedPositions?.(message);return;}
    if(!onPosition)return;
    if(message.type==="chord-position")onPosition(message);else if(message.type==="chord-selected"||message.type==="lyric-selected")onSelection?.(message);else if(message.type==="position-editor-ready")onReady?.(message.available===true);
   }catch(_){}

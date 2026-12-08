@@ -4,7 +4,7 @@ const {buildPrintableSong,readerShiftForPrint}=require("./song-print");
 function songPermalink(song){
   return "https://shalomcoroacordes-a11y.github.io/Shalom/cancion.html?id="+encodeURIComponent(String(song.id));
  }
-function createSongReaderActions({Share,Print,Alert,openWeb,manualSync,copy,model,network,transpose,capo,showReaderCues=true}){
+function createSongReaderActions({Share,Print,Alert,openWeb,manualSync,copy,model,network,reader=null,showReaderCues=true}){
  async function shareSong(song){
   try{
    await Share.share({title:song.title||"Canto de SHALOM",
@@ -13,6 +13,8 @@ function createSongReaderActions({Share,Print,Alert,openWeb,manualSync,copy,mode
  }
  async function printSong(song){
   try{
+   // La lista no comparte el tono ni el capo del lector de otro canto.
+   const {transpose=0,capo="none"}=reader&&String(reader.songId)===String(song.id)?reader:{};
    await Print.printAsync({html:buildPrintableSong(song,readerShiftForPrint(song,transpose,capo),showReaderCues)});
   }catch(e){
    Alert.alert("No se pudo abrir la impresión",e?.message||"Revisa el servicio de impresión del teléfono.");

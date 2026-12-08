@@ -15,10 +15,10 @@ assert.match(app,/onPress:\(\)=>goTab\(routeForTab\(name\)\)/,"La barra abre cre
 assert.match(app,/function renderExplore\(\)/,"Existe exploración musical secundaria");
 assert.match(app,/h\(ExploreScreen,\{/,"La ruta usa la pantalla independiente");
 assert.match(app,/tab==="Explorar"\?renderExplore\(\)/);
-const today=home.indexOf("h(View,{style:S.shalomToday},");
+const today=home.indexOf('label("Hoy en SHALOM",S.spotifyHeading)');
 const search=home.indexOf("h(View,{style:S.homeSearchWrap},");
 const banner=home.indexOf("h(MotionPressable,{style:S.spotifyBannerMini,");
-assert.ok(today>=0&&search>today&&banner>search,"Hoy y búsqueda son prioritarios en Inicio");
+assert.ok(search>=0&&today>search&&banner>today,"La búsqueda abre Inicio antes del único destacado");
 assert.match(catalog,/Publicados por SHALOM/,"Distinguir repertorios oficiales");
 assert.match(app,/tab!=="Artistas"&&tab!=="Explorar"/,"Explorar no muestra un botón de búsqueda que no funciona");
 const settings=fs.readFileSync("src/settings-screen-ui.js","utf8");
@@ -34,8 +34,7 @@ assert.match(profile,/Tus canciones favoritas/,"Favorites stay visible");
 assert.match(profile,/Acerca de y donaciones/,"Existing information links are easy to find");
 assert.match(profile,/Editar perfil/);
 assert.match(profile,/Mis me gusta/);
-assert.match(home,/label\("Bienvenido a SHALOM",S.spotifyWelcomeTitle\)/);
-assert.match(home,/label\("Hoy en SHALOM",S.shalomTodayHeading\)/);
+assert.match(home,/label\("Hoy en SHALOM",S.spotifyHeading\)/);
 assert.match(home,/label\("Continuar donde te quedaste",S.spotifyHeading\)/);
 assert.match(profile,/Configuración/);
 assert.match(profile,/Respaldo y restauración/);
@@ -48,10 +47,30 @@ assert.match(readers,/label\("CAPO",S.songControlCaption\)/);
 assert.match(readers,/label\("LETRA",S.songControlCaption\)/);
 assert.match(app,/onOpenLink:url=>openWeb\(url\)/);
 assert.match(catalog,/h\(View,\{style:S.cantosFilterRow\}/,"Cantos uses screenshot-style filter chips");
-assert.match(catalog,/label\("Biblioteca de cantos",S.cantosLibraryTitle\)/);
-assert.match(catalog,/label\("Explorar también por",S.cantosExploreHeading\)/);
+assert.match(catalog,/label\("Cantos",S.cantosPageTitle\)/);
+assert.match(catalog,/onPress:\(\)=>goTab\("Explorar"\)/);
 assert.match(app,/style:S.nav,onLayout:/,"One bottom navigation surface on all main tabs");
 assert.match(app,/numberOfLines:2,[\s\S]*?minimumFontScale:\.78/,"Navigation labels wrap when necessary");
 assert.match(app,/onOpenSongPage:\(\)=>openWeb\(songPermalink\(actionSong\)\)/);
 assert.match(app,/onVideo:\(\)=>openSongVideo\(actionSong\)/);
 console.log("SHALOM: jerarquía de pantallas y lectura simplificada verificadas.");
+
+
+// Render the actual shared header and keep exactly one action on the five main tabs.
+const headerStart=app.indexOf('h(View,{style:S.homeTopBar}');
+const headerEnd=app.indexOf('!immersiveActive&&settingsOpen?h(AppSectionHeader',headerStart);
+assert.ok(headerStart>=0&&headerEnd>headerStart);
+const header=app.slice(headerStart,headerEnd).trim().replace(/:$/,"");
+const vm=require("node:vm");
+for(const tab of ["Inicio","Canciones","Repertorios","Mis colecciones","Perfil"]){
+ const actions=[];
+ const root=vm.runInNewContext(header,{
+  tab,h:(type,props,...children)=>({type,props,children}),View:"View",Pressable:"Pressable",Image:"Image",
+  S:{},HOME_IMAGES:{},label:label=>label,openProfileMenu:()=>actions.push("profile"),
+  setSettingsOpen:open=>actions.push(open)
+ });
+ const buttons=root.children.filter(child=>child?.type==="Pressable");
+ assert.equal(buttons.length,1,tab+" no tiene una lupa en el encabezado");
+ buttons[0].props.onPress();
+ assert.deepEqual(actions,tab==="Perfil"?["profile"]:[true]);
+}

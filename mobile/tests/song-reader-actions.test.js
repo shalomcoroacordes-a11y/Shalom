@@ -13,15 +13,29 @@ async function run(){
   Alert:{alert:(...args)=>events.push(["alert",...args])},
   openWeb:url=>events.push(["web",url]),
   manualSync:async()=>events.push(["sync"]),
-  copy:{syncedAt:"2026-01-01"},model:{songs:[song]},network:{online:true},transpose:2,capo:"main"
+  copy:{syncedAt:"2026-01-01"},model:{songs:[song]},network:{online:true},reader:{songId:song.id,transpose:4,capo:"main"}
  };
  const actions=createSongReaderActions(services);
  const url="https://shalomcoroacordes-a11y.github.io/Shalom/cancion.html?id=s%2F1";
  assert.equal(songPermalink(song),url);
  await actions.shareSong(song);
  assert.deepEqual(events.pop(),["share",{title:"Gloria",message:"Gloria — SHALOM\n"+url}]);
+ const other={id:2,title:"Paz",tone:"D",lyrics:"D\nPaz",capo_position:2,capo_key:"C"};
  await actions.printSong(song);
- assert.deepEqual(events.pop(),["print",{html:buildPrintableSong(song,readerShiftForPrint(song,2,"main"))}]);
+ const arranged=events.pop();
+ assert.deepEqual(arranged,["print",{html:buildPrintableSong(song,readerShiftForPrint(song,4,"main"))}]);
+ assert.match(arranged[1].html,/<pre class="chords">A<\/pre>/);
+ await actions.printSong(other);
+ const fromAnotherReader=events.pop();
+ assert.deepEqual(fromAnotherReader,["print",{html:buildPrintableSong(other,0)}]);
+ assert.match(fromAnotherReader[1].html,/<pre class="chords">D<\/pre>/);
+ const listed=createSongReaderActions({...services,reader:null});
+ await listed.printSong(song);
+ const fromList=events.pop();
+ assert.deepEqual(fromList,["print",{html:buildPrintableSong(song,0)}]);
+ assert.match(fromList[1].html,/<pre class="chords">G<\/pre>/);
+ await createSongReaderActions({...services,reader:{...services.reader,songId:"2"}}).printSong(other);
+ assert.match(events.pop()[1].html,/<pre class="chords">E<\/pre>/,"Los IDs numéricos y de texto representan el mismo canto");
  await createSongReaderActions({...services,showReaderCues:false}).printSong(song);
  const without=events.pop();assert.equal(without[0],"print");assert.doesNotMatch(without[1].html,/Entra todo el coro/);
  await actions.printSong(song);assert.match(events.pop()[1].html,/Entra todo el coro/);

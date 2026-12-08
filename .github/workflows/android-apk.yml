@@ -19,12 +19,12 @@ concurrency:
   group: shalom-android-apk
   cancel-in-progress: true
 env:
-  BASELINE_VERSION: "0.4.30"
-  BASELINE_CODE: "53"
-  CANDIDATE_CODE: "54"
+  BASELINE_VERSION: "0.4.33"
+  BASELINE_CODE: "56"
+  CANDIDATE_CODE: "57"
 jobs:
   build-apk:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.31') && inputs.publish_official == true && github.sha == inputs.approved_sha
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.34') && inputs.publish_official == true && github.sha == inputs.approved_sha
     permissions:
       contents: write
       actions: read
@@ -69,6 +69,8 @@ jobs:
           npm test
           node scripts/release-preflight.js --publish
           sdkmanager --install "build-tools;35.0.0"
+      - name: Install and verify pinned Android NDK
+        run: bash scripts/install-ci-android-ndk.sh
       - name: Generate Android native project
         run: npx expo prebuild --platform android --non-interactive --no-install
       - name: Build standalone release APK
@@ -88,7 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/shalom-upgrade"
-          gh release download android-v0.4.30 --pattern "SHALOM-Android-v0.4.30.apk" --dir "$RUNNER_TEMP/shalom-upgrade"
+          gh release download "android-v${BASELINE_VERSION}" --pattern "SHALOM-Android-v${BASELINE_VERSION}.apk" --dir "$RUNNER_TEMP/shalom-upgrade"
           bash scripts/verify-upgrade-candidate.sh
       - name: Enable emulator acceleration
         run: |
@@ -128,6 +130,6 @@ jobs:
             echo "::error::La versión ya existe. No se sobrescribe una APK publicada."
             exit 1
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" "$APK" --title "SHALOM Android v${VERSION}" --notes "SHALOM: sincronización incremental del catálogo y recuperación de la copia local. Conserva las funciones musicales y los datos personales. Compatible con el servidor anterior."
+            gh release create "$TAG" --target "$GITHUB_SHA" "$APK" --title "SHALOM Android v${VERSION}" --notes "Al usar Atrás, SHALOM recupera el tono y el capo del canto que estabas leyendo. El repertorio conserva su transposición al volver de un canto individual. Esta APK actualiza SHALOM Pública sin desinstalar."
           fi
 

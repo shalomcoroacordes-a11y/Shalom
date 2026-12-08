@@ -74,6 +74,8 @@ assert.match(fs.readFileSync("src/web-score-html.js","utf8"),/overflow-x:auto/,"
 const readerActions=fs.readFileSync("src/song-reader-actions.js","utf8");
 assert.match(readerActions,/Print\.printAsync\(\{html:buildPrintableSong\(song,readerShiftForPrint\(song,transpose,capo\),showReaderCues\)\}\)/,"Impresión nativa sin navegador y con capo");
 assert.match(app,/createSongReaderActions\(\{/,"App conecta las acciones del lector con los servicios nativos");
+assert.match(app,/reader:active\?\{songId:active\.id,transpose,capo\}:null/,"Solo un lector activo suministra al imprimir el tono y el capo");
+assert.match(app,/onPrint:actionContext\?.*actionContext\.shift.*actionContext\.override.*:\(\)=>printSong\(actionSong\)/,"La colección conserva su propio fragmento y configuración");
 assert.match(sheet,/onRequestClose:back/,"El botón nativo cierra panel o retrocede dentro de él");
 for(const value of ["Quitar de Mis me gusta","Agregar a Mis me gusta","Agregar a repertorio","Agregar a misa",
  "Agregar a popurrí","Compartir canción","Imprimir letra y acordes","Descargar sin conexión"]){

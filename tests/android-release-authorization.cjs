@@ -1,8 +1,8 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const read=name=>fs.readFileSync(path.join(__dirname,"../.github/workflows",name),"utf8");
-const gate="github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.31-admin-0.1.12') && inputs.publish_official == true && github.sha == inputs.approved_sha";
-const publicGate=gate.replace("release/android-0.4.31-admin-0.1.12","release/android-0.4.31");
+const gate="github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/admin-0.1.13') && inputs.publish_official == true && github.sha == inputs.approved_sha";
+const publicGate=gate.replace("release/admin-0.1.13","release/android-0.4.34");
 const publicRelease=read("android-apk.yml"),admin=read("admin-apk.yml");
 for(const [source,expectedGate] of [[publicRelease,publicGate],[admin,gate]]){
  assert.match(source,/workflow_dispatch:\s*\n\s*inputs:\s*\n\s*publish_official:/);
@@ -17,7 +17,14 @@ assert.ok(!/^  push:/m.test(publicRelease));
 assert.ok(publicRelease.includes("  build-apk:\n    if: "+publicGate+"\n    permissions:\n      contents: write"));
 assert.ok(admin.includes("  publish-official:\n    if: "+gate+"\n    needs: [test, apk, smoke]"));
 assert.ok(admin.includes("if: env.OFFICIAL_RELEASE != 'true'"));
-assert.equal(admin.split('if [ "$OFFICIAL_RELEASE" = true ]; then').length,3);
+// Validate the actual protected steps instead of counting shell syntax occurrences.
+assert.ok(admin.includes('if [ "$OFFICIAL_RELEASE" = true ]; then EXPECTED=com.shalomcoroacordes.admin; fi'));
+assert.ok(admin.includes("name: Verify official Admin upgrade identity\n        if: "+gate));
+for(const step of ["Stage official upgrade rehearsal","Rehearse in-place official upgrade and check startup"]){
+ assert.ok(admin.includes("name: "+step+"\n        if: env.OFFICIAL_RELEASE == 'true'"),"Missing official-only gate: "+step);
+}
+assert.ok(admin.includes("name: Boot isolated preview and check login screen\n        if: env.OFFICIAL_RELEASE != 'true'"));
+assert.ok(admin.includes("name: Isolate non-production Admin package\n        if: env.OFFICIAL_RELEASE != 'true'"));
 assert.ok(admin.includes("OFFICIAL_RELEASE: ${{ "+gate+" }}"));
 assert.ok(admin.includes("com.shalomcoroacordes.admin.preview"));
 for(const name of ["android-preview.yml","android-upgrade-rehearsal.yml","admin-upgrade-rehearsal.yml"]){

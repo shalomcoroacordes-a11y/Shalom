@@ -112,7 +112,9 @@ function AppScreen() {
  const [error,setError]=useState("");
  const [tab,setTab]=useState("Inicio");
  const [navWidth,setNavWidth]=useState(0);
+ // Each history entry owns the musical controls of that visit, even for the same song ID.
  const [detail,setDetail]=useState(null);
+ const {transpose=0,capo="none"}=detail||{};
  const [lastRead,setLastRead]=useState(null);
  const lastReadRef=useRef(lastRead);
  lastReadRef.current=lastRead;
@@ -129,16 +131,17 @@ function AppScreen() {
  const [typeFilter,setTypeFilter]=useState("");
  const [categoryId,setCategoryId]=useState("");
  const [repertoireFilter,setRepertoireFilter]=useState("todos");
- const [repertoireSearchOpen,setRepertoireSearchOpen]=useState(false);
  const [sectionSearchOpen,setSectionSearchOpen]=useState(false);
  const [libraryFiltersVisible,setLibraryFiltersVisible]=useState(true);
- const [songLibraryOpen,setSongLibraryOpen]=useState(false);
+ const songListY=useRef(0);
+ const songListVisible=tab==="Canciones"&&!detail&&!settingsOpen;
+ // The reader is mounted in a different ScrollView. Supply the saved offset
+ // when the Cantos list mounts again; reading never writes the list's position.
+ const songListOffset=useMemo(()=>({x:0,y:songListVisible?songListY.current:0}),[songListVisible]);
  const [artistTypeFilter,setArtistTypeFilter]=useState("");
  const [medleyTypeFilter,setMedleyTypeFilter]=useState("");
  const [folderType,setFolderType]=useState("");
  const [folderId,setFolderId]=useState("");
- const [transpose,setTranspose]=useState(0);
- const [capo,setCapo]=useState("none");
  const [readerFont,setReaderFont]=useState(15);
  const [readerViewport,setReaderViewport]=useState(0);
  const readerScrollRef=useRef(null);
@@ -201,14 +204,23 @@ function AppScreen() {
  const filteredArtists=useMemo(()=>filterArtists(model,{query,type:artistTypeFilter}),
   [model,query,artistTypeFilter]);
  const homeMatches=useMemo(()=>searchHomeSongs(model,homeSearch,6),[model,homeSearch]);
+ function resetSongListScroll(){
+  songListY.current=0;
+  if(songListVisible)readerScrollRef.current?.scrollTo({y:0,animated:false});
+ }
  function goTab(next,options={}){
+  if(next==="Canciones")resetSongListScroll();
   navigateTab(next,options,{tab,tabHistoryRef,detailHistoryRef,personalNavRef},{
    setProfileMenuOpen,setProfileEditNonce,setPersonalFilter,setActionSongId,setSettingsOpen,setImmersive,setTab,setDetail,
-   setSongLibraryOpen,setCountLimit,setFolderType,setFolderId,setQuery,setTypeFilter,setArtistTypeFilter,setMedleyTypeFilter,
+   setCountLimit,setFolderType,setFolderId,setQuery,setTypeFilter,setArtistTypeFilter,setMedleyTypeFilter,
    setCategoryId,setSectionSearchOpen,setOnlyLiked
   });
  }
- function openDetail(next){if(!detail&&personalReading)setImmersive(false);navigateDetail(next,{detail,detailHistoryRef},{setDetail});}
+ function openDetail(next){
+  if(!detail&&personalReading)setImmersive(false);
+  setCapoExpanded(false);
+  navigateDetail(next,{detail,detailHistoryRef},{setDetail});
+ }
  function rememberRead(next){lastReadRef.current=next;setLastRead(next);setMetadata("last_read",JSON.stringify(next)).catch(()=>{});}
  const personalEditsRef=useRef(null);
  if(!personalEditsRef.current)personalEditsRef.current=createPersonalEditController({
@@ -232,24 +244,24 @@ function AppScreen() {
   }
  });
  const {exportBackup:exportMyPersonalBackup,restoreBackup:restoreMyPersonalBackup}=backupControllerRef.current;
- function selectSong(song){openDetail({type:"song",id:song.id,from:tab});rememberRead({type:"song",id:song.id});setTranspose(0);setCapo("none");setCapoExpanded(false);}
- function selectMedley(medley){openDetail({type:"medley",id:medley.id,from:tab});rememberRead({type:"medley",id:medley.id});setTranspose(0);}
- function selectRepertoire(rep){openDetail({type:"repertoire",id:rep.id,from:tab});setTranspose(0);}
+ function selectSong(song){openDetail({type:"song",id:song.id,from:tab});rememberRead({type:"song",id:song.id});}
+ function selectMedley(medley){openDetail({type:"medley",id:medley.id,from:tab});rememberRead({type:"medley",id:medley.id});}
+ function selectRepertoire(rep){openDetail({type:"repertoire",id:rep.id,from:tab});}
  function back(){
   return handleBack({
    profileMenuOpen,actionSongId,immersiveActive,settingsOpen,detail,capoExpanded,
-   tab,repertoireSearchOpen,sectionSearchOpen,homeSearch,folderId,folderType,songLibraryOpen,
+   tab,sectionSearchOpen,homeSearch,folderId,folderType,
    detailHistoryRef,tabHistoryRef,previousTabRef,nestedBackRef,model
   },{
-   setProfileMenuOpen,setActionSongId,setImmersive,setSettingsOpen,setCapoExpanded,setDetail,setRepertoireSearchOpen,setQuery,
-   setSectionSearchOpen,setHomeSearch,goTab,setFolderId,setFolderType,setSongLibraryOpen,setOnlyLiked,setTypeFilter
+   setProfileMenuOpen,setActionSongId,setImmersive,setSettingsOpen,setCapoExpanded,setDetail,setQuery,
+   setSectionSearchOpen,setHomeSearch,goTab,setFolderId,setFolderType
   });
  }
  useEffect(()=>{
   if(Platform.OS!=="android")return;
   const subscription=BackHandler.addEventListener("hardwareBackPress",back);
   return()=>subscription.remove();
- },[detail,tab,folderId,folderType,model,immersiveActive,settingsOpen,actionSongId,capoExpanded,personalFilter,profileMenuOpen,songLibraryOpen,repertoireSearchOpen,sectionSearchOpen,homeSearch]);
+ },[detail,tab,folderId,folderType,model,immersiveActive,settingsOpen,actionSongId,capoExpanded,personalFilter,profileMenuOpen,sectionSearchOpen,homeSearch]);
  function requestForm(kind="song",song=null) {
   setRequestSong(song);
   setRequestKind(kind);
@@ -320,7 +332,7 @@ function AppScreen() {
   return h(SettingsScreen,{S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,fullSync,syncSummary,progress,error,goTab,openWeb,renderNotationControl});
  }
  function renderHome(){return h(HomeScreen,{S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error});}
- function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,setSongLibraryOpen,query,setQuery,songLibraryOpen,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong:model.versionsForSong,openVersionFamily:(song,ids)=>openDetail({type:"versions",id:song.id,ids})});}
+ function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,query,setQuery,resetScroll:resetSongListScroll,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong:model.versionsForSong,openVersionFamily:(song,ids)=>openDetail({type:"versions",id:song.id,ids})});}
  function renderArtists(){return h(ArtistsScreen,{S,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,filteredArtists,query,setQuery,setCountLimit,libraryFiltersVisible,setLibraryFiltersVisible,artistTypeFilter,setArtistTypeFilter,countLimit,model,openDetail});}
  function renderCategories(){return h(CategoriesScreen,{S,label,type,SectionHero,SectionFilterBar,SectionSearch,SectionListCard,SectionEmpty,model,folderId,folderType,query,setFolderType,setFolderId,setQuery,sectionSearchOpen,selectSong});}
  function renderMore(){
@@ -331,7 +343,7 @@ function AppScreen() {
   return h(ExploreScreen,{S,SectionHero,SectionListCard,goTab});
  }
 
- function renderRepertoires(){return h(RepertoiresScreen,{S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,repertoireSearchOpen,setQuery,selectRepertoire,copy,requestForm,setRequestTitle});}
+ function renderRepertoires(){return h(RepertoiresScreen,{S,C,HOME_IMAGES,label,model,repertoireFilter,query,setRepertoireFilter,setQuery,selectRepertoire,copy,requestForm,setRequestTitle});}
  async function shareMultiReading(){
   const medley=detail?.type==="medley"?focusedMedley:null;
   const rep=detail?.type==="repertoire"?focusedRepertoire:null;
@@ -445,8 +457,11 @@ function AppScreen() {
   );
  }
  // El tono cambia inmediatamente, sin mostrar menús ni enviar datos a la nube.
- function adjustTone(step){setTranspose(v=>Math.max(-11,Math.min(11,v+step)));}
- function resetTone(){setTranspose(0);setCapo("none");}
+ function adjustTone(step){
+  setDetail(current=>current?{...current,transpose:Math.max(-11,Math.min(11,(current.transpose??0)+step))}:current);
+ }
+ function setCapo(value){setDetail(current=>current?.type==="song"?{...current,capo:value}:current);}
+ function resetTone(){setDetail(current=>current?{...current,transpose:0,capo:"none"}:current);}
  function renderToneStepper(text,compact=false){
   return h(View,{style:[S.songToneStepper,compact&&S.songToneStepperCompact]},
    h(Pressable,{style:S.songToneStepButton,onPress:()=>adjustTone(-1),
@@ -461,7 +476,8 @@ function AppScreen() {
   );
  }
  const {shareSong,printSong,checkSongOffline,openSongVideo}=createSongReaderActions({
-  Share,Print,Alert,openWeb,manualSync,copy,model,network,transpose,capo,showReaderCues
+  Share,Print,Alert,openWeb,manualSync,copy,model,network,showReaderCues,
+  reader:active?{songId:active.id,transpose,capo}:null
  });
  async function addSongLocally(song,kind,choice){
   const checked=resolveAddChoice(song,model.versionsForSong(song.id),kind,choice);
@@ -469,7 +485,7 @@ function AppScreen() {
   if(result.added)await savePersonal(result.store,{notice:"Agregado a tu "+({misa:"misa",popurri:"popurrí",repertorio:"repertorio"}[kind]||"colección")+" personal"});
   return result;
  }
- function renderSongDetail(song){return h(SongReader,{key:String(song.id),song,versionOptions:model.versionsForSong(song.id),relatedOptions:model.relatedForSong(song.id),onOpenRelated:selectSong,onSelectVersion:next=>{setDetail({...detail,id:next.id});rememberRead({type:"song",id:next.id});setTranspose(0);setCapo("none");setCapoExpanded(false);},S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues,setShowReaderCues,immersiveActive,onToggleFullscreen:toggleFullscreen,notationMode,renderNotationControl});}
+ function renderSongDetail(song){return h(SongReader,{key:String(song.id),song,versionOptions:model.versionsForSong(song.id),relatedOptions:model.relatedForSong(song.id),onOpenRelated:selectSong,onSelectVersion:next=>{setDetail(current=>({...current,id:next.id,transpose:0,capo:"none"}));rememberRead({type:"song",id:next.id});setCapoExpanded(false);},S,label,type,Chip,capo,transpose,likedIds,toggleLike,renderToneStepper,setReaderFont,capoExpanded,setCapoExpanded,setCapo,renderAlignedScoreRows,readerFont,showReaderCues,setShowReaderCues,immersiveActive,onToggleFullscreen:toggleFullscreen,notationMode,renderNotationControl});}
  function renderRequest(){
   return h(RequestScreen,{
    styles:S,online:network.online,sending,
@@ -514,7 +530,7 @@ function AppScreen() {
      Alert.alert("Opciones de lectura","Elige una acción.",[
       {text:"Compartir",onPress:shareMultiReading},
       {text:"Pantalla completa",onPress:()=>setImmersive(true)},
-      {text:"Tono original",onPress:()=>{setTranspose(0);setCapo("none")}},
+      {text:"Tono original",onPress:resetTone},
       {text:"Cancelar",style:"cancel"}]),accessibilityRole:"button",accessibilityLabel:active?"Opciones de canción":"Opciones de lectura"},
      h(Image,{source:HOME_IMAGES.dots,style:S.headerActionIcon,resizeMode:"contain"}))):
   !immersiveActive&&!detail&&!settingsOpen&&["Artistas","Categorías","Popurrís","Álbumes","Explorar","Más","Respaldo"].includes(tab)?h(View,{style:S.repTopBar},
@@ -526,10 +542,9 @@ function AppScreen() {
      label("SHALOM",S.repTopName),
      label("Coro y Alabanza",S.repTopSub))),
    (tab!=="Canciones"&&tab!=="Artistas"&&tab!=="Explorar"&&tab!=="Más"&&tab!=="Mis colecciones"&&tab!=="Perfil"&&tab!=="Respaldo")?h(Pressable,{style:S.repTopAction,onPress:()=>{
-     if(tab==="Repertorios"){setRepertoireSearchOpen(v=>!v)}
-     else{setSectionSearchOpen(v=>!v)}
+     setSectionSearchOpen(v=>!v);
      setQuery("");
-    },accessibilityRole:"button",accessibilityLabel:(tab==="Repertorios"?repertoireSearchOpen:sectionSearchOpen)?"Ocultar búsqueda":"Buscar en "+tab},
+    },accessibilityRole:"button",accessibilityLabel:sectionSearchOpen?"Ocultar búsqueda":"Buscar en "+tab},
     h(Image,{source:HOME_IMAGES.search,resizeMode:"contain",style:S.repTopActionIcon})):h(View,{style:S.repTopAction}),
    h(Pressable,{style:S.repTopAction,onPress:()=>tab==="Perfil"?openProfileMenu():tab==="Más"?setSettingsOpen(true):goTab("Más"),
     accessibilityRole:"button",accessibilityLabel:tab==="Más"?"Abrir configuración":"Más opciones"},
@@ -539,12 +554,6 @@ function AppScreen() {
    h(View,{style:S.spotifyHomeBrand},
     h(Image,{source:HOME_IMAGES.logo,style:S.spotifyHomeLogo,resizeMode:"contain",accessibilityLabel:"Paloma original de SHALOM"}),
     h(View,null,label("SHALOM",S.spotifyHomeBrandName),label("Coro y Alabanza",S.spotifyHomeBrandSub))),
-   h(Pressable,{onPress:()=>{
-    if(tab==="Canciones")setSongLibraryOpen(true);
-    else if(tab==="Repertorios"){setRepertoireSearchOpen(v=>!v);setQuery("");}
-    else goTab("Canciones",{openLibrary:true});
-   },accessibilityRole:"button",accessibilityLabel:"Buscar cantos",style:S.homeTopButton},
-    h(Image,{source:HOME_IMAGES.search,style:S.homeTopIcon,resizeMode:"contain"})),
    h(Pressable,{onPress:()=>tab==="Perfil"?openProfileMenu():setSettingsOpen(true),accessibilityRole:"button",accessibilityLabel:tab==="Perfil"?"Más opciones del perfil":"Configuración y sincronización del cancionero",style:S.homeTopButton},
     h(Image,{source:HOME_IMAGES.settings,style:S.headerActionIcon,resizeMode:"contain"}))):
   !immersiveActive&&settingsOpen?h(AppSectionHeader,{section:"Configuración",onBack:()=>setSettingsOpen(false)}):
@@ -557,7 +566,10 @@ function AppScreen() {
    section:"Solicitudes",onBack:back
   }):null,
   !loaded?h(View,{style:{flex:1,justifyContent:"center"}},h(ActivityIndicator,{color:C.green})):
-  h(ScrollView,{ref:readerScrollRef,key:(detail?.type||tab)+(detail?.id||""),style:{flex:1},
+  h(ScrollView,{ref:readerScrollRef,key:detail?detail.type+":"+detail.id:tab==="Canciones"&&settingsOpen?"Canciones:Configuración":tab,style:{flex:1},
+   contentOffset:songListVisible?songListOffset:undefined,
+   onScroll:songListVisible?e=>{songListY.current=Math.max(0,e.nativeEvent.contentOffset.y);}:undefined,
+   scrollEventThrottle:songListVisible?16:undefined,
    contentContainerStyle:immersiveActive?S.immersivePage:isReader?S.multiPage:S.page,
    keyboardShouldPersistTaps:"handled",onLayout:e=>{const height=Math.floor(e.nativeEvent.layout.height);setReaderViewport(v=>v===height?v:height);}},
    h(ReaderScroll.Provider,{value:readerScrollRef},h(ReaderViewport.Provider,{value:readerViewport},settingsOpen?renderSettings():!isReader&&tab!=="Mis colecciones"?h(MotionEntrance,null,page):page)),h(View,{style:{height:27}})),

@@ -54,6 +54,8 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
+      - name: Install and verify pinned Android NDK
+        run: bash scripts/install-ci-android-ndk.sh
       - name: Install JavaScript dependencies
         run: npm ci --no-audit --no-fund
       - name: Verify Expo compatibility and native unit tests

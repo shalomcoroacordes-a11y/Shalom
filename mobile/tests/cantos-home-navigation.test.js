@@ -10,24 +10,23 @@ assert.deepEqual(tabs.map(x=>x[0]),["Inicio","Cantos","Repertorios","Mis creacio
 assert.equal(routeForTab("Cantos"),"Canciones");
 assert.equal(tabs.find(x=>x[0]==="Repertorios")[1],"calendar");
 assert.equal(tabs.find(x=>x[0]==="Mis creaciones")[1],"repertoires");
-assert.match(app,/const \[songLibraryOpen,setSongLibraryOpen\]=useState\(false\)/);
+assert.doesNotMatch(app,/songLibraryOpen/,"No library sub-route");
 assert.match(catalogScreens,/placeholder:"Buscar letras, acordes y títulos"/);
 for(const x of ['["all","Todos"]','["catolico","Católicos"]',
  ['"cristiano","Cristianos"'].join(""),'["liked","Mis me gusta"]'])
  assert.ok(catalogScreens.includes(x),"Filtro de Cantos: "+x);
-assert.match(catalogScreens,/label\("Biblioteca de cantos",S.cantosLibraryTitle\)/);
-assert.match(catalogScreens,/Listado de canciones disponibles con su artista y opciones/);
-assert.match(catalogScreens,/label\("Explorar también por",S.cantosExploreHeading\)/);
+assert.match(catalogScreens,/label\("Cantos",S.cantosPageTitle\)/);
+assert.match(catalogScreens,/onPress:\(\)=>goTab\("Explorar"\)/);
 const exploration=fs.readFileSync("src/exploration-screens-ui.js","utf8");
 for(const x of ["Artistas","Categorías","Álbumes","Popurrís oficiales"])assert.ok(exploration.includes(x));
-assert.match(catalogScreens,/onPress:\(\)=>setSongLibraryOpen\(true\)/);
+assert.doesNotMatch(catalogScreens,/setSongLibraryOpen/);
 assert.match(catalogScreens,/rows\.slice\(0,countLimit\)\.map\(\(\{song,count,artists,ids\}\)=>h\(LibrarySongRow/);
 assert.match(catalogScreens,/onOptions:\(\)=>setActionSongId\(String\(song.id\)\)/);
 assert.match(catalogScreens,/onLike:\(\)=>toggleLike\(song.id\)/);
 assert.match(app,/onOpenLink:url=>openWeb\(url\)/,"Tutorial links remain available");
-assert.match(styles,/cantosLibraryCard:/);
+assert.doesNotMatch(styles,/cantosLibraryCard/,"No intermediate library gate");
 assert.match(styles,/cantosFilterChip:/);
-assert.match(styles,/cantosExploreGrid:/);
+assert.match(styles,/cantosExploreLink:/);
 assert.match(app,/\["Inicio","Canciones","Repertorios","Mis colecciones","Perfil"\]\.includes\(tab\)/,
  "All five pages use the same header");
 assert.match(app,/!immersiveActive&&!settingsOpen&&!isReader\?h\(View,\{style:S.nav,onLayout:/,

@@ -9,7 +9,7 @@ vm.runInNewContext(fs.readFileSync("src/catalog-screens-ui.js","utf8"),{module:m
  if(name==="react-native")return Object.fromEntries(["View","Text","TextInput","Pressable","ScrollView","Image"].map(n=>[n,n]));
  if(name==="./catalog")return stub;
  if(name==="./navigation-core")return{matchesSearch:(values,term)=>values.join(" ").toLowerCase().includes(term.toLowerCase())};
- if(name==="./repertoire-ui")return{filterRepertoires:rows=>rows};
+ if(name==="./repertoire-ui")return require("../src/repertoire-ui");
  if(name==="./visual-ui")return{InitialCover:"InitialCover"};
  if(name==="./library-ui")return library;
  if(name==="./song-versions-core")return require("../src/song-versions-core");
@@ -17,10 +17,19 @@ vm.runInNewContext(fs.readFileSync("src/catalog-screens-ui.js","utf8"),{module:m
 }});
 const screens=moduleForTest.exports,calls=[];
 const song={id:"s",title:"Gloria",tone:"C"},artist={id:"a",name:"Coro"},cat={id:"c",name:"Misa",song_type:"catolico"},rep={id:"r",title:"Domingo",items:[{song_id:"s"}]},medley={id:"m",title:"Alabanza",parts:[{}]};
-const props={S:{},C:{},HOME_IMAGES:{},label:(text,style)=>h("Label",{text,style}),type:x=>x||"General",Btn:"Btn",SectionEmpty:"SectionEmpty",SectionHero:"SectionHero",SectionFilterBar:"SectionFilterBar",SectionSearch:"SectionSearch",SectionListCard:"SectionListCard",model:{songsForArtist:()=>[song],categoryMap:new Map([["c",cat]]),categories:[cat],children:()=>[],songsForCategory:()=>[song],categoryPath:()=>cat.name,repertoires:[rep],medleys:[medley]},eligible:[song],filteredArtists:[artist],query:"",typeFilter:"",onlyLiked:false,songLibraryOpen:true,countLimit:80,likedSet:new Set(["s"]),copy:{syncedAt:"saved"},folderId:"c",folderType:"catolico",medleyTypeFilter:"",repertoireFilter:"todos"};
-for(const key of ["setOnlyLiked","setTypeFilter","setCountLimit","setSongLibraryOpen","setQuery","goTab","manualSync","selectSong","toggleLike","setActionSongId","setLibraryFiltersVisible","setArtistTypeFilter","openDetail","setFolderType","setFolderId","setRepertoireFilter","selectRepertoire","requestForm","setRequestTitle","setMedleyTypeFilter","selectMedley"])props[key]=(...args)=>calls.push([key,...args]);
+const props={S:{},C:{},HOME_IMAGES:{},label:(text,style)=>h("Label",{text,style}),type:x=>x||"General",Btn:"Btn",SectionEmpty:"SectionEmpty",SectionHero:"SectionHero",SectionFilterBar:"SectionFilterBar",SectionSearch:"SectionSearch",SectionListCard:"SectionListCard",model:{songsForArtist:()=>[song],categoryMap:new Map([["c",cat]]),categories:[cat],children:()=>[],songsForCategory:()=>[song],categoryPath:()=>cat.name,repertoires:[rep],medleys:[medley]},eligible:[song],filteredArtists:[artist],query:"",typeFilter:"",onlyLiked:false,countLimit:80,likedSet:new Set(["s"]),copy:{syncedAt:"saved"},folderId:"c",folderType:"catolico",medleyTypeFilter:"",repertoireFilter:"todos"};
+for(const key of ["setOnlyLiked","setTypeFilter","setCountLimit","resetScroll","setQuery","goTab","manualSync","selectSong","toggleLike","setActionSongId","setLibraryFiltersVisible","setArtistTypeFilter","openDetail","setFolderType","setFolderId","setRepertoireFilter","selectRepertoire","requestForm","setRequestTitle","setMedleyTypeFilter","selectMedley"])props[key]=(...args)=>calls.push([key,...args]);
 function find(node,predicate){if(!node||typeof node!=="object")return null;if(predicate(node))return node;for(const child of node.children||[]){const found=find(child,predicate);if(found)return found}return null}
 const songs=screens.SongsScreen(props),songRow=find(songs,n=>n.type==="LibrarySongRow");assert.ok(songRow);assert.equal(songRow.props.liked,true);songRow.props.onOpen();songRow.props.onLike();assert.equal(calls.at(-2)[0],"selectSong");assert.equal(calls.at(-1)[0],"toggleLike");
+const directSearch=find(songs,n=>n.type==="TextInput");
+assert.ok(directSearch);
+directSearch.props.onChangeText("Gloria");
+assert.deepEqual(calls.slice(-3),[["setQuery","Gloria"],["setCountLimit",80],["resetScroll"]]);
+find(songs,n=>n.props.accessibilityLabel==="Filtrar cantos: Mis me gusta").props.onPress();
+assert.deepEqual(calls.slice(-4),[["setOnlyLiked",true],["setTypeFilter",""],["setCountLimit",80],["resetScroll"]]);
+find(songs,n=>n.props.accessibilityLabel==="Explorar artistas, categorías, álbumes y popurrís").props.onPress();
+assert.deepEqual(calls.at(-1),["goTab","Explorar"]);
+assert.equal(find(songs,n=>n.props.accessibilityLabel==="Abrir Biblioteca de cantos"),null);
 const alternate={id:"t",title:"Gloria en el cielo",tone:"D",capo_position:2};
 const family=require("../src/song-versions-core").buildFamilies([song,alternate],[{id:"edge",parent_song_id:"s",version_song_id:"t",label:"Coral"}]);
 const grouped=screens.SongsScreen({...props,eligible:[song,alternate],versionsForSong:family,openVersionFamily:(...args)=>calls.push(["family",...args])});
@@ -34,5 +43,11 @@ find(searched,n=>n.type==="LibrarySongRow").props.onOpen();assert.equal(calls.at
 const artists=screens.ArtistsScreen(props);find(artists,n=>n.type==="LibraryArtistCard").props.onOpen();assert.equal(calls.at(-1)[1].id,"a");
 const categories=screens.CategoriesScreen(props);find(categories,n=>n.type==="SectionListCard"&&n.props.title==="Gloria").props.onPress();assert.equal(calls.at(-1)[0],"selectSong");
 const reps=screens.RepertoiresScreen(props);find(reps,n=>n.props.accessibilityLabel==="Domingo, 1 cantos").props.onPress();assert.equal(calls.at(-1)[0],"selectRepertoire");
+const repSearch=find(reps,n=>n.type==="TextInput"&&n.props.accessibilityLabel==="Buscar repertorios");
+assert.ok(repSearch,"Repertoire search is visible without a header action");
+repSearch.props.onChangeText("domingo");
+assert.deepEqual(calls.at(-1),["setQuery","domingo"]);
+const filteredReps=screens.RepertoiresScreen({...props,query:"inexistente"});
+assert.equal(find(filteredReps,n=>n.props.accessibilityLabel==="Domingo, 1 cantos"),null);
 const medleys=screens.MedleysScreen(props);find(medleys,n=>n.type==="SectionListCard"&&n.props.title==="Alabanza").props.onPress();assert.equal(calls.at(-1)[0],"selectMedley");
 console.log("Catalog screens: all five actual renderers, data and navigation callbacks verified.");

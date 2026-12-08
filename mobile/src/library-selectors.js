@@ -1,24 +1,63 @@
 // Selectores puros de los listados descargados de SHALOM.
 const {normalize,names,typeLabel}=require("./catalog");
 const {matchesSearch}=require("./navigation-core");
+const {parseSong}=require("./chords");
 
 function favoriteSongs(model,likedSet){
  return model.songs.filter(song=>likedSet.has(String(song.id)));
 }
 
 const versionLabel=(model,song)=>model.versionsForSong?.(song.id).find(x=>String(x.song.id)===String(song.id))?.label||"";
+const searchText=value=>normalize(value).replace(/\s+/g," ").trim();
+
+const searchableLyricsCache=new WeakMap();
+function searchableLyrics(song){
+ const source=song.lyrics;
+ const cached=searchableLyricsCache.get(song);
+ if(cached&&cached.source===source)return cached.text;
+ // Read the same displayed lyric as the reader. Never index the score's
+ // chord rows and never mutate the original text or its musical anchors.
+ const lines=[];
+ for(const row of parseSong(source)){
+  if(row.kind==="lyric")lines.push(row.text);
+  else if(row.kind==="chords")lines.push(row.lyricLine);
+ }
+ const text=searchText(lines.join(" "));
+ searchableLyricsCache.set(song,{source,text});
+ return text;
+}
+
+function rankedSongs(model,songs,term,{limit,includeTone=false}={}){
+ if(limit===0)return [];
+ const exact=[],prefix=[],other=[];
+ for(const song of songs){
+  const title=searchText(song.title);
+  if(title===term){
+   exact.push(song);
+   if(Number.isInteger(limit)&&limit>0&&exact.length===limit)return exact;
+  }else if(title.startsWith(term)){
+   prefix.push(song);
+  }else if(title.includes(term)||searchableLyrics(song).includes(term)||
+    (includeTone&&searchText(song.tone).includes(term))||
+    [names(song._artists),names(song._categories),versionLabel(model,song)].some(value=>searchText(value).includes(term))){
+   other.push(song);
+  }
+ }
+ const ranked=[...exact,...prefix,...other];
+ return limit===undefined?ranked:ranked.slice(0,limit);
+}
+
 function filterSongs(model,{query="",typeFilter="",categoryId="",onlyLiked=false,likedSet=new Set()}={}){
- const term=normalize(String(query??"").trim());
- // Evita recorrer el arbol de categorias una vez por cada canto.
+ const term=searchText(query);
+ // Recorre el árbol de categorías una sola vez por consulta.
  const descendants=categoryId?model.descendants(categoryId):null;
- return model.songs.filter(song=>{
+ const eligible=model.songs.filter(song=>{
   if(onlyLiked&&!likedSet.has(String(song.id)))return false;
   if(typeFilter&&song.song_type!==typeFilter)return false;
   if(descendants&&!song._categories.some(c=>descendants.has(String(c.id))))return false;
-  if(!term)return true;
-  return matchesSearch([song.title,song.tone,song.lyrics,
-   names(song._artists),names(song._categories),versionLabel(model,song)],term);
+  return true;
  });
+ return term?rankedSongs(model,eligible,term,{includeTone:true}):eligible;
 }
 
 function filterArtists(model,{query="",type=""}={}){
@@ -28,19 +67,8 @@ function filterArtists(model,{query="",type=""}={}){
 }
 
 function searchHomeSongs(model,query="",limit=6){
- const term=normalize(String(query??"").trim());
- if(!term)return [];
- const matches=song=>matchesSearch([song.title,song.lyrics,names(song._artists),names(song._categories),versionLabel(model,song)],term);
- // Home shows only a small preview; stop once it is complete.
- // Preserve Array.slice semantics for nonstandard limits used by callers.
- if(!Number.isInteger(limit)||limit<0)return model.songs.filter(matches).slice(0,limit);
- const found=[];
- if(!limit)return found;
- for(const song of model.songs){
-  if(matches(song))found.push(song);
-  if(found.length===limit)break;
- }
- return found;
+ const term=searchText(query);
+ return term?rankedSongs(model,model.songs,term,{limit}):[];
 }
 
 // Keep the original distinction between a closed detail (null) and a missing record (undefined).

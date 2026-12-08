@@ -39,3 +39,30 @@ Revisar las herramientas de auditoría existentes en scripts/ y las pruebas de .
 - Ejecuta `node scripts/release-base-guard.cjs --ref origin/main` tras `git fetch origin --prune`. Si main está atrasada o diverge, no crear ramas desde ella. Integra desde la release más reciente que incluya las tres líneas oficiales y conserva los cambios exclusivos de main mediante revisión. Ejecuta el mismo control en la rama candidata antes de editar, compilar o fusionar.
 - Mantén manifiestos y locks coherentes; para publicar incrementa versión y versionCode respecto de la release real. El guard exige el SHA completo autorizado y no permite reutilizar una versión publicada. No cambiar etiquetas oficiales ni reemplazar APK existentes.
 - Ejecuta las regresiones completas de funciones aprobadas y los ensayos de actualización del candidato exacto. Nunca presentar una APK de ensayo como oficial. Si main o la release cambiaron desde la aprobación, repite la comprobación y las pruebas. No publicar automáticamente.
+
+## Skills especializadas de SHALOM
+
+Las habilidades del proyecto residen en `.agents/skills/<nombre>/SKILL.md`. Son complementarias a estas reglas permanentes; ninguna Skill permite ignorar los controles de base oficial, seguridad, pruebas, aprobación visual o publicación definidos arriba.
+
+Antes de resolver una consulta técnica o iniciar un cambio, identifica las Skills pertinentes y lee sus archivos completos en la rama de trabajo. No es necesario cargar todas si no corresponden al alcance. Si el entorno no las descubre automáticamente, consulta las rutas manualmente. Para consultas de estado utiliza evidencia actual del repositorio.
+
+| Skill | Cuándo consultarla |
+| --- | --- |
+| [shalom-architect](.agents/skills/shalom-architect/SKILL.md) | Arquitectura, implementación, refactorización y contratos multiplataforma. |
+| [shalom-ux-ui](.agents/skills/shalom-ux-ui/SKILL.md) | Diseño, navegación, lector, editor, accesibilidad e interfaz. |
+| [shalom-music-engine](.agents/skills/shalom-music-engine/SKILL.md) | Acordes, anclajes, transposición, capo, tonalidad, rasgueos y secciones. |
+| [shalom-offline-sync](.agents/skills/shalom-offline-sync/SKILL.md) | Persistencia, sincronización, respaldo, migraciones y recuperación. |
+| [shalom-supabase](.agents/skills/shalom-supabase/SKILL.md) | Base de datos, autenticación, RLS, rendimiento y costos. |
+| [shalom-qa-auditor](.agents/skills/shalom-qa-auditor/SKILL.md) | Corrección de errores, auditorías, pruebas y regresiones. |
+| [shalom-release-manager](.agents/skills/shalom-release-manager/SKILL.md) | Versiones, workflows, compilaciones, APK y publicación. |
+| [shalom-chord-tracker](.agents/skills/shalom-chord-tracker/SKILL.md) | Reconocimiento musical y contrato de borradores hacia Admin. |
+
+Combina las habilidades cuando la tarea afecte varias áreas; en cualquier cambio funcional utiliza QA y en entregas de APK añade Release Manager. Informa las Skills utilizadas, pruebas reales y pendientes. Las instrucciones de un repositorio no se cargan necesariamente en chats externos: allí se deben consultar explícitamente. El repositorio separado de Chord Tracker conserva su propio alcance y no se modifica por asociación.
+
+## Base oficial exclusiva — decisión del propietario (2026-12-08)
+
+- Referencias de arranque verificadas: Pública `android-v0.4.34` (1488db5406e746c78461896bfd17f0d8736ea777; versionCode 57), Admin `admin-v0.1.13` (ec12da6b933aa9264658ae7662062509a80a96a9; versionCode 14) y web pública + web Admin, último despliegue exitoso de Pages `5d12201152b34152a0df58e43fe7939c37501aff` (run 46954640283).
+- El código oficial de las tres referencias es la única base funcional de trabajo. La release Pública indicada contiene las tres. Las Skills y documentación de ingeniería no son cambios funcionales.
+- Estas referencias son el punto de partida, no un bloqueo permanente de versión. Cuando haya una publicación oficial posterior, actualizar el punto de partida previa verificación de sus SHAs y del despliegue real. Antes de cada trabajo, aplicar el guard existente; no usar una rama experimental por ser reciente.
+- No recuperar ni mezclar código de ramas antiguas, previews o propuestas abandonadas sin nueva autorización explícita y revisión de compatibilidad. Cerrar PR obsoletos conservando el historial; no borrar tags, APK oficiales, datos, backups, secretos, ni historial necesario para recuperación o reproducibilidad.
+- Mantener el código web publicado sin cambios funcionales durante la consolidación. No publicar APK como efecto secundario; no alterar las dos APK oficiales ni sus versiones. Las versiones futuras deben partir de la base consolidada y contar con pruebas y autorización de publicación.

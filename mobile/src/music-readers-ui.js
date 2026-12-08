@@ -172,8 +172,11 @@ function SongReader({song,versionOptions=[],onSelectVersion,relatedOptions=[],on
   function manualContinuousFont(value){const next=clampReaderFont(value);setContinuousFont(next);setContinuousMode("manual");setReaderFont(next);}
   const {choices,chosen,offset:capoOffset}=capoSelection(song,capo);
   const toned=transpose?transposeOne(song.tone||"",transpose):song.tone||"—";
+  const scoreShift=transpose+capoOffset;
+  // Las figuras muestran el tono de la partitura, no el tono base de la variante.
+  const figureTone=chosen.key&&song.tone?transposeOne(song.tone,scoreShift):"";
   const liked=hasFavorite(likedIds,song.id);
-  const parsed=projectReaderRows(parseSong(song.lyrics||"Sin letra guardada.",transpose+capoOffset,true),song.lyrics||"Sin letra guardada.",transpose+capoOffset,notationMode,song.tone);
+  const parsed=projectReaderRows(parseSong(song.lyrics||"Sin letra guardada.",scoreShift,true),song.lyrics||"Sin letra guardada.",scoreShift,notationMode,song.tone);
   const cueRows=ReaderCues.decorate(parseSong(song.lyrics||"",0),song._studio,parsed);
   const hasCues=cueRows!==parsed;
   return h(View,{style:S.songReader},
@@ -217,7 +220,7 @@ function SongReader({song,versionOptions=[],onSelectVersion,relatedOptions=[],on
    capoExpanded&&choices.length>1?h(View,{style:S.songCapoVariants},
     ...choices.map(item=>h(Chip,{key:String(item.id),text:item.label,
      active:item.id===capo,onPress:()=>{setCapo(item.id);setCapoExpanded(false)}}))):null,
-   chosen.id!=="none"?label("Capo "+chosen.position+(chosen.key?" · Figuras en "+chosen.key:""),S.songCapoNote):null,
+   chosen.id!=="none"?label("Capo "+chosen.position+(figureTone?" · Figuras en "+figureTone:""),S.songCapoNote):null,
    renderNotationControl?.(),
    hasCues?h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",accessibilityState:{selected:showReaderCues},onPress:()=>setShowReaderCues(v=>!v)},label(showReaderCues?"Ocultar indicaciones":"Mostrar indicaciones",S.multiTextActionLabel)):null,
    onToggleFullscreen?h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",accessibilityState:{selected:immersiveActive},onPress:onToggleFullscreen},label(immersiveActive?"Salir de pantalla completa":"⛶ Pantalla completa",S.multiTextActionLabel)):null,
