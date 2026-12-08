@@ -39,3 +39,22 @@ Revisar las herramientas de auditoría existentes en scripts/ y las pruebas de .
 - Ejecuta `node scripts/release-base-guard.cjs --ref origin/main` tras `git fetch origin --prune`. Si main está atrasada o diverge, no crear ramas desde ella. Integra desde la release más reciente que incluya las tres líneas oficiales y conserva los cambios exclusivos de main mediante revisión. Ejecuta el mismo control en la rama candidata antes de editar, compilar o fusionar.
 - Mantén manifiestos y locks coherentes; para publicar incrementa versión y versionCode respecto de la release real. El guard exige el SHA completo autorizado y no permite reutilizar una versión publicada. No cambiar etiquetas oficiales ni reemplazar APK existentes.
 - Ejecuta las regresiones completas de funciones aprobadas y los ensayos de actualización del candidato exacto. Nunca presentar una APK de ensayo como oficial. Si main o la release cambiaron desde la aprobación, repite la comprobación y las pruebas. No publicar automáticamente.
+
+## Skills especializadas de SHALOM
+
+Las habilidades del proyecto residen en `.agents/skills/<nombre>/SKILL.md`. Son complementarias a estas reglas permanentes; ninguna Skill permite ignorar los controles de base oficial, seguridad, pruebas, aprobación visual o publicación definidos arriba.
+
+Antes de resolver una consulta técnica o iniciar un cambio, identifica las Skills pertinentes y lee sus archivos completos en la rama de trabajo. No es necesario cargar todas si no corresponden al alcance. Si el entorno no las descubre automáticamente, consulta las rutas manualmente. Para consultas de estado utiliza evidencia actual del repositorio.
+
+| Skill | Cuándo consultarla |
+| --- | --- |
+| [shalom-architect](.agents/skills/shalom-architect/SKILL.md) | Arquitectura, implementación, refactorización y contratos multiplataforma. |
+| [shalom-ux-ui](.agents/skills/shalom-ux-ui/SKILL.md) | Diseño, navegación, lector, editor, accesibilidad e interfaz. |
+| [shalom-music-engine](.agents/skills/shalom-music-engine/SKILL.md) | Acordes, anclajes, transposición, capo, tonalidad, rasgueos y secciones. |
+| [shalom-offline-sync](.agents/skills/shalom-offline-sync/SKILL.md) | Persistencia, sincronización, respaldo, migraciones y recuperación. |
+| [shalom-supabase](.agents/skills/shalom-supabase/SKILL.md) | Base de datos, autenticación, RLS, rendimiento y costos. |
+| [shalom-qa-auditor](.agents/skills/shalom-qa-auditor/SKILL.md) | Corrección de errores, auditorías, pruebas y regresiones. |
+| [shalom-release-manager](.agents/skills/shalom-release-manager/SKILL.md) | Versiones, workflows, compilaciones, APK y publicación. |
+| [shalom-chord-tracker](.agents/skills/shalom-chord-tracker/SKILL.md) | Reconocimiento musical y contrato de borradores hacia Admin. |
+
+Combina las habilidades cuando la tarea afecte varias áreas; en cualquier cambio funcional utiliza QA y en entregas de APK añade Release Manager. Informa las Skills utilizadas, pruebas reales y pendientes. Las instrucciones de un repositorio no se cargan necesariamente en chats externos: allí se deben consultar explícitamente. El repositorio separado de Chord Tracker conserva su propio alcance y no se modifica por asociación.
