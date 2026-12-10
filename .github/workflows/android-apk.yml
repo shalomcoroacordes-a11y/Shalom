@@ -24,7 +24,7 @@ env:
   CANDIDATE_CODE: "58"
 jobs:
   build-apk:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.34') && inputs.publish_official == true && github.sha == inputs.approved_sha
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/android-0.4.35') && inputs.publish_official == true && github.sha == inputs.approved_sha
     permissions:
       contents: write
       actions: read
