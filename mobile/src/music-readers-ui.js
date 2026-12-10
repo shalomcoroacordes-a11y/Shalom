@@ -1,3 +1,4 @@
+const {visibleShapes}=require("./guitar-diagram");
 // Musical reader presentation. All three use the existing canonical parser and shared score controls.
 const {createElement:h,useState}=require("react");
 const {View,Text,Pressable,Image,Alert}=require("react-native");
@@ -176,7 +177,10 @@ function SongReader({song,versionOptions=[],onSelectVersion,relatedOptions=[],on
   // Las figuras muestran el tono de la partitura, no el tono base de la variante.
   const figureTone=chosen.key&&song.tone?transposeOne(song.tone,scoreShift):"";
   const liked=hasFavorite(likedIds,song.id);
-  const parsed=projectReaderRows(parseSong(song.lyrics||"Sin letra guardada.",scoreShift,true),song.lyrics||"Sin letra guardada.",scoreShift,notationMode,song.tone);
+  const lyrics=song.lyrics||"Sin letra guardada.";
+  const canonical=parseSong(lyrics,scoreShift,true);
+  const parsed=projectReaderRows(canonical,lyrics,scoreShift,notationMode,song.tone);
+  const chordDiagrams={shapes:visibleShapes(parsed,canonical),capo:chosen.position||0};
   const cueRows=ReaderCues.decorate(parseSong(song.lyrics||"",0),song._studio,parsed);
   const hasCues=cueRows!==parsed;
   return h(View,{style:S.songReader},
@@ -227,7 +231,7 @@ function SongReader({song,versionOptions=[],onSelectVersion,relatedOptions=[],on
    h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",accessibilityState:{selected:sectionMode},onPress:()=>setSectionMode(v=>!v)},label(sectionMode?"Lectura normal":"Lectura por secciones",S.multiTextActionLabel)),
    !sectionMode&&continuousMode==="manual"?h(Pressable,{style:S.multiTextAction,accessibilityRole:"button",onPress:()=>setContinuousMode("width")},label("Ajustar al ancho",S.multiTextActionLabel)):null,
    h(View,{style:S.songScorePlain},
-    sectionMode?h(SectionReader,{rows:showReaderCues?cueRows:parsed,sectionIndex,setSectionIndex,fitMode,setFitMode,fontSize:readerFont,fitFont,onFitFont:setFitFont,onManualFont:manualFont,immersiveActive,S}):renderAlignedScoreRows(showReaderCues?cueRows:parsed,continuousMode==="manual"?continuousFont:readerFont,"song-"+song.id,{fitMode:continuousMode,onFitFont:setContinuousFont,onFontSizeChange:manualContinuousFont}))
+    sectionMode?h(SectionReader,{rows:showReaderCues?cueRows:parsed,sectionIndex,setSectionIndex,fitMode,setFitMode,fontSize:readerFont,fitFont,onFitFont:setFitFont,onManualFont:manualFont,immersiveActive,S,chordDiagrams}):renderAlignedScoreRows(showReaderCues?cueRows:parsed,continuousMode==="manual"?continuousFont:readerFont,"song-"+song.id,{fitMode:continuousMode,onFitFont:setContinuousFont,onFontSizeChange:manualContinuousFont,chordDiagrams}))
   );
  }
 

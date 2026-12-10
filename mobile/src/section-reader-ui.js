@@ -24,7 +24,7 @@ function useSectionAnchor(index,navigationKey,viewport){
  },[scrollRef,index,navigationKey,viewport,request]);
  return {anchor,reposition:()=>setRequest(value=>value+1)};
 }
-function SectionReader({rows,sectionIndex,setSectionIndex,fitMode,setFitMode,fontSize,fitFont,onFitFont,onManualFont,S,onPreviousEntry,onNextEntry,navigationKey}){
+function SectionReader({rows,sectionIndex,setSectionIndex,fitMode,setFitMode,fontSize,fitFont,onFitFont,onManualFont,S,onPreviousEntry,onNextEntry,navigationKey,chordDiagrams}){
  const viewport=useContext(ReaderViewport);
  const [headerHeight,setHeaderHeight]=useState(null),[footerHeight,setFooterHeight]=useState(null);
  const sections=sectionsOf(rows),index=moveIndex(sectionIndex,0,sections.length),current=sections[index];
@@ -44,7 +44,7 @@ function SectionReader({rows,sectionIndex,setSectionIndex,fitMode,setFitMode,fon
    button("Automático",fitMode==="auto",()=>setFitMode("auto")),
    button("Al ancho",fitMode==="width",()=>setFitMode("width")),
    button("Manual",fitMode==="manual",()=>{onManualFont(fitFont);setFitMode("manual");}))),
-  h(AlignedScore,{key:"section-"+index,rows:current.rows,fontSize:fitMode==="manual"?fitFont:fontSize,fitMode,fitHeight:available,onFitFont,onFontSizeChange:onManualFont}),
+  h(AlignedScore,{key:"section-"+index,rows:current.rows,fontSize:fitMode==="manual"?fitFont:fontSize,fitMode,fitHeight:available,onFitFont,onFontSizeChange:onManualFont,chordDiagrams}),
   h(View,{style:{gap:SECTION_GAP},onLayout:measure(setFooterHeight)},
   h(Text,{style:[S.songReaderHint,{textAlign:"center"}]},"Sección "+(index+1)+" de "+sections.length),
   h(View,{style:{flexDirection:"row",justifyContent:"space-between",gap:6}},
