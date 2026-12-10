@@ -69,7 +69,7 @@ assert.match(bridge,/\bsource,\s*originWhitelist/,"Use bundled HTML, never the p
 assert.match(bridge,/scrollEnabled:false/,"Native outer screen controls vertical scrolling");
 assert.match(bridge,/onError:\(\)=>\{if\(latestSource\.current===source\)setFailed\(true\);\}/,"Keep a fallback for devices without WebView");
 assert.match(bridge,/LegacyScore/,"Keep readable native fallback");
-assert.match(bridge,/scoreHtml\(rows,safeFont,\{mode:fitMode,height:fitHeight\},scoreAssets\)/);
+assert.match(bridge,/scoreHtml\(rows,safeFont,\{mode:fitMode,height:fitHeight,chordTapSource:diagramsEnabled\?chordTapSource:null\},scoreAssets\)/);
 console.log("SHALOM: native offline browser text matches web/admin chords and lyrics at all font sizes.");
 
 const longChords="A              Em A7                Dm        B7",longLyric="Rey coronado de amor, de justicia y de paz eterna";
@@ -117,7 +117,7 @@ const react={createElement:(type,props,...children)=>({type,props,children}),
  useState(value){const i=index++;if(!(i in hooks))hooks[i]=typeof value==="function"?value():value;return [hooks[i],next=>{hooks[i]=typeof next==="function"?next(hooks[i]):next;}];},
  useLayoutEffect(fn,deps){const i=index++;if(!same(hooks[i]?.deps,deps)){hooks[i]?.cleanup?.();hooks[i]={deps,cleanup:fn()};}},
  useEffect(fn,deps){react.useLayoutEffect(fn,deps);}};
-vm.runInNewContext(bridge,{module:scoreModule,require:name=>name==="react"?react:name==="react-native"?{View:"View",Text:"Text",StyleSheet:{create:x=>x}}:name==="react-native-webview"?{WebView:"WebView"}:name==="./aligned-score-legacy-ui"?"Legacy":require("../src/"+name.slice(2))});
+vm.runInNewContext(bridge,{module:scoreModule,require:name=>name==="react"?react:name==="react-native"?{View:"View",Text:"Text",StyleSheet:{create:x=>x}}:name==="react-native-webview"?{WebView:"WebView"}:name==="./aligned-score-legacy-ui"?"Legacy":name==="./guitar-diagram-ui"?"Diagram":require("../src/"+name.slice(2))});
 let fitted=[];const renderScore=rows=>{index=0;return scoreModule.exports({rows,fitMode:"width",onFitFont:v=>fitted.push(v)}).children[0].props;};
 const oldScore=renderScore(parseSong(source,0,true)),currentScore=renderScore(parseSong(source,2,true));
 assert.notEqual(oldScore.key,currentScore.key);

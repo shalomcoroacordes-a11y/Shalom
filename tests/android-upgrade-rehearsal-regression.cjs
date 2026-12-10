@@ -6,7 +6,7 @@ assert.match(y,/name: SHALOM Android upgrade rehearsal/);
 assert.match(y,/pull_request:/);
 assert.match(y,/contents: read/);
 const app=JSON.parse(fs.readFileSync("mobile/app.json","utf8")).expo;
-assert.ok(y.includes(`candidate v${app.version} and versionCode ${app.android.versionCode}`));
+assert.match(y,/name: Verify release candidate identity\s*\n\s*run: node scripts\/release-preflight\.js --publish/);
 assert.ok(y.includes(`CANDIDATE_CODE: "${app.android.versionCode}"`));
 for(const name of ["android-apk", "android-preview", "android-upgrade-rehearsal"]){
  const workflow=fs.readFileSync(`.github/workflows/${name}.yml`,"utf8");
