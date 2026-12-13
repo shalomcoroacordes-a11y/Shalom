@@ -4,14 +4,11 @@ on:
     paths:
       - "admin-mobile/**"
       - ".github/workflows/admin-upgrade-rehearsal.yml"
+      - "scripts/upgrade-rehearsal-*"
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
-env:
-  BASELINE_VERSION: "0.1.12"
-  BASELINE_CODE: "13"
-  CANDIDATE_CODE: "14"
 concurrency:
   group: shalom-admin-upgrade-rehearsal-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -29,7 +26,10 @@ jobs:
       - name: Reject outdated source before building
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node "${{ github.workspace }}/scripts/release-base-guard.cjs"
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          node scripts/release-base-guard.cjs | tee "$RUNNER_TEMP/official-bases.txt"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -74,6 +74,12 @@ jobs:
           npx expo install --check
           npm run test:syntax
           npm test
+      - name: Check synthetic data fixtures and upgrade safety
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          node tests/android-upgrade-rehearsal-regression.cjs
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/upgrade-rehearsal-fixtures.py
       - name: Generate original SHALOM icons and verify baseline
         run: |
           python3 -m venv /tmp/shalom-upgrade-icons
@@ -82,8 +88,11 @@ jobs:
           mkdir -p assets
           cp ../mobile/assets/icon.png assets/icon.png
           cp ../mobile/assets/adaptive-foreground.png assets/adaptive-foreground.png
-      - name: Verify candidate v0.1.13 and versionCode 14
+      - name: Verify source manifests
         run: node ../scripts/verify-native-lock.cjs .
+      - name: Prepare disposable rehearsal identity from the verified official tag
+        working-directory: ${{ github.workspace }}
+        run: node scripts/upgrade-rehearsal-identity.cjs admin "$RUNNER_TEMP/official-bases.txt"
       - name: Generate official-package Android project
         run: npx expo prebuild --platform android --non-interactive --no-install
       - name: Build release candidate without publishing
@@ -93,24 +102,16 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleRelease
-      - name: Download actual official v0.1.12 APK
+      - name: Download the verified official baseline APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/shalom-upgrade"
-          gh release download admin-v0.1.12 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'SHALOM-Admin-v0.1.12.apk' --dir "$RUNNER_TEMP/shalom-upgrade"
-          test -s "$RUNNER_TEMP/shalom-upgrade/SHALOM-Admin-v0.1.12.apk"
+          gh release download "$BASELINE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$BASELINE_ASSET" --dir "$RUNNER_TEMP/shalom-upgrade"
+          test -s "$RUNNER_TEMP/shalom-upgrade/$BASELINE_ASSET"
       - name: REQUIRE matching real certificate, package and versionCode
         run: bash scripts/verify-upgrade-candidate.sh
-      - name: Preserve VERIFIED rehearsal candidate as temporary artifact only
-        uses: actions/upload-artifact@v4
-        with:
-          name: SHALOM-ADMIN-UPGRADE-TEST-0.1.13-${{ github.sha }}
-          path: admin-mobile/android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
       - name: Enable hardware acceleration for Android emulator
         run: |
           if [ ! -c /dev/kvm ]; then
@@ -119,8 +120,10 @@ jobs:
           fi
           sudo chmod a+rw /dev/kvm
           ls -l /dev/kvm
-      - name: Rehearse 0.1.12 to 0.1.13 on emulator with adb install -r
+      - name: Rehearse in-place update on emulator with adb install -r
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHALOM_ISOLATED_EMULATOR: "1"
         with:
           api-level: 34
           disable-linux-hw-accel: false
@@ -128,11 +131,18 @@ jobs:
           arch: x86_64
           profile: pixel_4
           script: bash admin-mobile/scripts/verify-upgrade-on-emulator.sh
+      - name: Preserve tested rehearsal candidate as temporary artifact only
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHALOM-ADMIN-UPGRADE-TEST-${{ github.sha }}
+          path: admin-mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Preserve emulator UI screenshots for visual inspection
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SHALOM-ADMIN-0.1.13-UI-${{ github.sha }}
+          name: SHALOM-ADMIN-UPGRADE-UI-${{ github.sha }}
           path: ${{ runner.temp }}/shalom-upgrade/screenshots/*.png
           if-no-files-found: warn
           retention-days: 14

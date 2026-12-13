@@ -159,6 +159,6 @@ function scoreHtml(rows,fontSize=15,fit={},assets=null){
   '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; script-src &#39;unsafe-inline&#39;; font-src data:;">'+
   '<style>'+css+(proportional?'@font-face{font-family:Inter;src:url(data:font/woff2;base64,'+assets.font+') format("woff2");font-weight:100 900;font-style:normal;}'+assets.css+':root{--gold:'+palette.green+';}':'')+'</style></head><body>'+
   '<div id="score" class="score-scroll"'+(proportional?' style="visibility:hidden"':'')+'><div class="song-lyrics">'+scoreMarkup(rows)+'</div></div>'+
-  (proportional?'<script>setTimeout(function(){var target=document.getElementById("score");if(target.style.visibility==="hidden"){target.dataset.scoreExpired="true";target.style.visibility="";window.dispatchEvent(new Event("resize"));}},2200);</script><script>'+assets.layout+'\n'+assets.reader+'</script>':'')+'<script>'+measure+'</script></body></html>';
+  (proportional?'<script>setTimeout(function(){var target=document.getElementById("score");if(target.style.visibility==="hidden"){target.dataset.scoreExpired="true";target.style.visibility="";window.dispatchEvent(new Event("resize"));}},2200);</script><script>'+assets.layout+'\n'+assets.reader+'</script>':'')+'<script>'+measure+'</script>'+(fit.chordTapSource?'<script>'+fit.chordTapSource+'</script>':'')+'</body></html>';
 }
 module.exports={scoreHtml,scoreMarkup,estimateScoreHeight,escapeHTML,wrapScoreColumns};

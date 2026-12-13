@@ -8,7 +8,7 @@ const favorites=fs.readFileSync("mobile/src/favorites.js","utf8");
 
 const reader=readers.slice(readers.indexOf("function SongReader("));
 assert.match(app,/h\(SongReader,\{/);
-assert.ok(reader.includes("const parsed=projectReaderRows(parseSong(song.lyrics"),"The native reader must render the downloaded lyrics");
+assert.match(reader,/const lyrics=song\.lyrics\|\|[^\n]+;\s*const canonical=parseSong\(lyrics,scoreShift,true\);\s*const parsed=projectReaderRows\(canonical,lyrics,scoreShift,notationMode,song\.tone\);/u,"The native reader must render the downloaded lyrics and preserve canonical shapes.");
 const grid=fs.readFileSync("mobile/src/aligned-score-ui.js","utf8");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/row\.kind==="section"/,"Shared web score renders verse and chorus labels");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/row\.chordLine\|\|/,"Original chord lines are preserved");
@@ -45,10 +45,10 @@ assert.doesNotMatch(app,/style:S.songActionBar/,
 assert.ok(!favorites.includes("supabase"),"Personal likes module must have no Supabase calls");
 assert.match(database,/DELETE FROM catalog_records/,"Catalog syncing must only replace catalog records");
 assert.doesNotMatch(database,/DELETE FROM metadata/,"Catalog syncing must not erase local favorites");
-assert.match(reader,/renderAlignedScoreRows\(showReaderCues\?cueRows:parsed,continuousMode==="manual"\?continuousFont:readerFont,"song-"\+song\.id,\{fitMode:continuousMode,onFitFont:setContinuousFont,onFontSizeChange:manualContinuousFont\}\)/,"Continuous reader shares measured and manual font size with the aligned score");
+assert.match(reader,/renderAlignedScoreRows\(showReaderCues\?cueRows:parsed,continuousMode==="manual"\?continuousFont:readerFont,"song-"\+song\.id,\{fitMode:continuousMode,onFitFont:setContinuousFont,onFontSizeChange:manualContinuousFont,chordDiagrams\}\)/,"Continuous reader shares measured and manual font size with the aligned score");
 assert.doesNotMatch(grid,/anchoredTokens\(|token\.column\*cell/,"Do not approximate character positions in native Text");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/escapeHTML\(row\.chordLine\|\|" "\)/,"One complete chord line with no word fragmentation");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/escapeHTML\(row\.lyricLine\|\|" "\)/,"One complete continuous lyric line");
-assert.match(grid,/scoreHtml\(rows,safeFont,\{mode:fitMode,height:fitHeight\},scoreAssets\)/,"Both rows share the same CSS font size and local Inter assets");
+assert.match(grid,/scoreHtml\(rows,safeFont,\{mode:fitMode,height:fitHeight,chordTapSource:diagramsEnabled\?chordTapSource:null\},scoreAssets\)/,"Both rows share the same CSS font size and local Inter assets");
 assert.match(fs.readFileSync("mobile/src/web-score-html.js","utf8"),/overflow-x:auto/,"Long lines scroll without wrapping");
 console.log("SHALOM Android reader: local-only likes, accessible controls and no editing verified.");

@@ -18,6 +18,7 @@ vm.runInNewContext(fs.readFileSync("src/music-readers-ui.js","utf8"),{module:mod
  if(name==="react-native")return {View:"View",Text:"Text",Pressable:"Pressable",Image:"Image",Alert:{alert:(...args)=>calls.push(["alert",...args])}};
  if(name==="./chords")return{parseSong:(lyrics,shift,includeAnchors)=>{calls.push(["parse",lyrics,shift]);return chords.parseSong(lyrics,shift,includeAnchors)},transposeOne:chords.transposeOne};
  if(name==="./reader-notation")return require("../src/reader-notation");
+ if(name==="./guitar-diagram")return require("../src/guitar-diagram");
  if(name==="./catalog")return{names:()=>"Coro",safeWebUrl:url=>url};
  if(name==="./favorites")return{hasFavorite:()=>true};
  if(name==="./song-capo-core")return require("../src/song-capo-core");
@@ -61,7 +62,7 @@ tree=render(()=>SongReader(fullscreenProps));find(tree,n=>n.type==="Pressable"&&
 tree=render(()=>SongReader({...fullscreenProps,immersiveActive:true}));fitted=find(tree,n=>n.type?.name==="SectionReader");assert.equal(fitted.props.sectionIndex,1);assert.equal(fitted.props.fitFont,21);assert.equal(fitted.props.fitMode,"manual");
 find(tree,n=>n.type==="Pressable"&&n.children.some(c=>c.props?.text==="Salir de pantalla completa")).props.onPress();assert.equal(fullscreenCalls,2);
 
-reset();const romanProps={...props,notationMode:"roman",renderNotationControl:()=>h("Notation")};tree=render(()=>SongReader(romanProps));assert.ok(find(tree,n=>n.type==="Notation"));const romanRows=calls.filter(x=>x[0]==="aligned").at(-1)[1];assert.equal(romanRows.find(r=>r.kind==="chords").anchors[0].chord,"I");assert.ok(romanRows.some(r=>r.kind==="cue"));find(tree,n=>n.type==="Pressable"&&n.children.some(c=>c.props?.text==="Lectura por secciones")).props.onPress();tree=render(()=>SongReader({...romanProps,immersiveActive:true}));assert.equal(find(tree,n=>n.type?.name==="SectionReader").props.rows.find(r=>r.kind==="chords").anchors[0].chord,"I");
+reset();const romanProps={...props,notationMode:"roman",renderNotationControl:()=>h("Notation")};tree=render(()=>SongReader(romanProps));assert.ok(find(tree,n=>n.type==="Notation"));const romanRows=calls.filter(x=>x[0]==="aligned").at(-1)[1];assert.equal(romanRows.find(r=>r.kind==="chords").anchors[0].chord,"I");assert.equal(calls.filter(x=>x[0]==="aligned").at(-1)[4].chordDiagrams.shapes.I,"C");assert.ok(romanRows.some(r=>r.kind==="cue"));find(tree,n=>n.type==="Pressable"&&n.children.some(c=>c.props?.text==="Lectura por secciones")).props.onPress();tree=render(()=>SongReader({...romanProps,immersiveActive:true}));assert.equal(find(tree,n=>n.type?.name==="SectionReader").props.rows.find(r=>r.kind==="chords").anchors[0].chord,"I");
 
 // Continuous score fits by default. Manual buttons start from the measured
 // font, not the default preference, and pinch can opt out of automatic fit.
