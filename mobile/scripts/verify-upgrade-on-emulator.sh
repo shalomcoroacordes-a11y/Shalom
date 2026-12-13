@@ -15,6 +15,15 @@ package_uid(){
   printf '%s\n' "$listing" | sed -n "s/^package:$PKG uid:\([0-9][0-9]*\).*$/\1/p" | head -1
 }
 adb wait-for-device
+DATA_FIXTURE=0
+if [[ "${SHALOM_ISOLATED_EMULATOR:-0}" == 1 ]]; then
+  DATA_FIXTURE=1
+  if adb shell pm path "$PKG" | grep -q '^package:'; then
+    echo "El ensayo de datos requiere una instalación limpia en un emulador aislado." >&2
+    exit 1
+  fi
+  python3 scripts/upgrade-rehearsal-fixtures.py prepare
+fi
 adb install "$OLD"
 old_uid=$(package_uid)
 if [ -z "$old_uid" ]; then
@@ -25,6 +34,9 @@ fi
 test -n "$old_uid"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 5
+if (( DATA_FIXTURE )); then
+  python3 scripts/upgrade-rehearsal-fixtures.py "${1:-public}" seed
+fi
 adb install -r "$NEW"
 new_uid=$(package_uid)
 if [ -z "$new_uid" ]; then
@@ -44,6 +56,10 @@ if ! adb shell pidof "$PKG" >/dev/null 2>&1; then
   adb logcat -d -v brief -s AndroidRuntime:E ReactNativeJS:E ReactNative:E | tail -n 120
   exit 1
 fi
+if (( DATA_FIXTURE )); then
+  python3 scripts/upgrade-rehearsal-fixtures.py "${1:-public}" verify
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+fi
 echo "SHALOM: emulador aceptó instalación encima de versión anterior con UID conservado y la app sigue viva después del splash."
 # Capturas de una instalación fresca de prueba; no incluyen datos personales del usuario.
 SCREEN_DIR="$RUNNER_TEMP/shalom-upgrade/screenshots"
@@ -54,7 +70,11 @@ take_screen(){
 }
 if [[ "$APP_DIR" == admin-mobile ]]; then
   take_screen "01-admin-login"
-  echo "Admin upgrade: UID and launch verified; actual login and local data tests remain manual."
+  if (( DATA_FIXTURE )); then
+    echo "Admin: borrador sintético conservado en SQLite. Iniciar sesión y abrirlo desde la interfaz no se verificó."
+  else
+    echo "Admin: se verificaron UID y arranque; el ensayo de datos no estaba activado."
+  fi
   exit 0
 fi
 take_screen "01-inicio"
@@ -73,4 +93,8 @@ if [[ "$RES" =~ ^[0-9]+x[0-9]+$ ]]; then
   done
 fi
 echo "SHALOM: capturas de Inicio y pestañas principales guardadas para revisión visual."
-echo "No se probaron colecciones o fotos reales: prueba manual sigue pendiente."
+if (( DATA_FIXTURE )); then
+  echo "Pública: verificados canto, favorito y repertorio sintéticos en SQLite. No se verificaron fotos ni la apertura desde la interfaz."
+else
+  echo "No se probaron colecciones o fotos reales: prueba manual sigue pendiente."
+fi
