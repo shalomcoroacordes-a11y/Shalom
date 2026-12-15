@@ -8,3 +8,11 @@
 .capo-btn.active{background:#073f2b;color:#aaffda;border-color:#258b60}
 .capo-btn:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 @media(max-width:620px){.capo-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.capo-btn{width:100%;min-width:0;min-height:48px}}
+
+#offlineRepertoires {margin-bottom:1.5rem}
+#offlineRepertoires summary {padding:.9rem 0;cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+#offlineRepertoires details {border-bottom:1px solid var(--border);padding-bottom:.4rem}
+#offlineRepertoires button:disabled {opacity:.68;cursor:default}
+#repertoireSteps:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin:0 0 1rem}
+#repertoireSteps p {grid-column:1/-1;overflow-wrap:anywhere;margin:0}
+#repertoireSteps button:disabled {opacity:.45}

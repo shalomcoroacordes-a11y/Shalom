@@ -26,23 +26,36 @@
     } catch (_) {}
   }
 
-  async function buildSearchIndex() {
-    const cached = readCache();
-    if (cached) return cached;
-    if (!JHD.sb) return { artists: [], songs: [] };
-
-    const [artistsRes, songsRes, songArtistsRes, categoriesRes, songCategoriesRes] = await Promise.all([
-      JHD.sb.from("artists").select("id,name,slug,description").order("name", { ascending: true }),
-      JHD.sb.from("songs").select("id,title,slug,song_type,tone,difficulty").order("title", { ascending: true }),
+  let libraryRequest;
+  function loadLibrary() {
+    if (libraryRequest) return libraryRequest;
+    libraryRequest = Promise.all([
+      JHD.sb.from("artists").select("id,name,slug,description,artist_type,created_at").order("created_at", { ascending: false }),
+      JHD.sb.from("songs").select("id,title,slug,song_type,tone,difficulty,created_at").order("created_at", { ascending: false }),
       JHD.sb.from("song_artists").select("song_id,artist_id"),
-      JHD.sb.from("categories").select("id,name"),
+      JHD.sb.from("categories").select("id,name,slug,description,parent_id,song_type,sort_order").order("sort_order", { ascending: true }).order("name", { ascending: true }),
       JHD.sb.from("song_categories").select("song_id,category_id")
-    ]);
+    ]).then(rows => {
+      if (rows.some(row => row.error)) libraryRequest = null;
+      return rows;
+    }, error => {
+      libraryRequest = null;
+      throw error;
+    });
+    return libraryRequest;
+  }
 
+  async function buildSearchIndex() {
+    if (!JHD.sb) return readCache() || { artists: [], songs: [] };
+    const [artistsRes, songsRes, songArtistsRes, categoriesRes, songCategoriesRes] = await loadLibrary();
     const error = [artistsRes, songsRes, songArtistsRes, categoriesRes, songCategoriesRes].find((result) => result.error)?.error;
-    if (error) throw error;
+    if (error) {
+      const cached = readCache();
+      if (cached) return cached;
+      throw error;
+    }
 
-    const artists = artistsRes.data || [];
+    const artists = [...(artistsRes.data || [])].sort((a, b) => String(a.name).localeCompare(b.name, "es"));
     const artistById = new Map(artists.map((artist) => [String(artist.id), artist]));
     const categoryById = new Map((categoriesRes.data || []).map((category) => [String(category.id), category]));
     const artistNamesBySong = new Map();
@@ -68,7 +81,7 @@
         const description = cleanDescription(artist.description);
         return { id: artist.id, name: artist.name || "", slug: artist.slug || "", description, search: normalize([artist.name, artist.slug, description].join(" ")) };
       }),
-      songs: (songsRes.data || []).map((song) => {
+      songs: [...(songsRes.data || [])].sort((a, b) => String(a.title).localeCompare(b.title, "es")).map((song) => {
         const artistsForSong = artistNamesBySong.get(String(song.id)) || [];
         const categoriesForSong = categoryNamesBySong.get(String(song.id)) || [];
         return {
@@ -259,21 +272,20 @@
       return;
     }
 
-    const [songsRes, artistsRes, categoriesRes, songCategoryRes, songArtistRes, recommendationSongsRes, recommendationsRes] = await Promise.all([
-      JHD.sb.from("songs").select("id,title,slug,song_type,tone,difficulty,created_at").order("created_at", { ascending: false }).limit(6),
-      JHD.sb.from("artists").select("id,name,slug,description,artist_type,created_at").order("created_at", { ascending: false }).limit(6),
-      JHD.sb.from("categories").select("id,name,slug,parent_id,song_type,sort_order").order("sort_order", { ascending: true }).order("name", { ascending: true }),
-      JHD.sb.from("song_categories").select("song_id,category_id,categories(id,name,slug,description,song_type,parent_id,sort_order)"),
-      JHD.sb.from("song_artists").select("song_id,artist_id,artists(id,name,slug,description,artist_type)"),
-      JHD.sb.from("songs").select("id,title,slug,tone,song_type").order("title", { ascending: true }),
+    const [[artistsRes, songsRes, songArtistRes, categoriesRes, songCategoryRes], recommendationsRes] = await Promise.all([
+      loadLibrary(),
       JHD.sb.from("home_recommendations").select("id,target_type,target_id,section_type,sort_order,is_visible").order("sort_order", { ascending: true })
     ]);
 
-    const songIds = new Set((songsRes.data || []).map((song) => String(song.id)));
+    const artistsById = new Map((artistsRes.data || []).map(row => [String(row.id), row]));
+    const categoriesById = new Map((categoriesRes.data || []).map(row => [String(row.id), row]));
+    const artistLinks = (songArtistRes.data || []).map(row => ({...row, artists: artistsById.get(String(row.artist_id))}));
+    const recent = (songsRes.data || []).slice(0, 6);
+    const songIds = new Set(recent.map((song) => String(song.id)));
     const songArtists = new Map();
     const songCategories = new Map();
     const artistSongIds = new Map();
-    (songArtistRes.data || []).forEach((row) => {
+    artistLinks.forEach((row) => {
       const songId = String(row.song_id || "");
       const artistId = String(row.artist_id || "");
       if (songIds.has(songId) && row.artists) {
@@ -287,15 +299,16 @@
     });
     (songCategoryRes.data || []).forEach((row) => {
       const songId = String(row.song_id || "");
-      if (!songIds.has(songId) || !row.categories) return;
+      const category = categoriesById.get(String(row.category_id));
+      if (!songIds.has(songId) || !category) return;
       if (!songCategories.has(songId)) songCategories.set(songId, []);
-      songCategories.get(songId).push(row.categories);
+      songCategories.get(songId).push(category);
     });
 
     if (songsBox) {
       if (songsRes.error) songsBox.innerHTML = JHD.errorCard("Error al cargar canciones", songsRes.error.message);
       else {
-        const songs = (songsRes.data || []).map((song) => ({ ...song, _artists: songArtists.get(String(song.id)) || [], _categories: songCategories.get(String(song.id)) || [] }));
+        const songs = recent.map((song) => ({ ...song, _artists: songArtists.get(String(song.id)) || [], _categories: songCategories.get(String(song.id)) || [] }));
         songsBox.innerHTML = songs.length ? songs.map(JHD.songCard).join("") : JHD.errorCard("Sin canciones", "Aún no hay canciones publicadas.");
       }
     }
@@ -303,12 +316,12 @@
     if (artistsBox) {
       if (artistsRes.error) artistsBox.innerHTML = JHD.errorCard("Error al cargar artistas", artistsRes.error.message);
       else {
-        const artists = (artistsRes.data || []).map((artist) => ({ ...artist, song_count: artistSongIds.get(String(artist.id))?.size || 0 }));
+        const artists = (artistsRes.data || []).slice(0, 6).map((artist) => ({ ...artist, song_count: artistSongIds.get(String(artist.id))?.size || 0 }));
         artistsBox.innerHTML = artists.length ? artists.map(renderArtistCard).join("") : JHD.errorCard("Sin artistas", "Aún no hay artistas publicados.");
       }
     }
 
-    renderFaithAccess(categoriesRes.data || [], songCategoryRes.data || [], recommendationSongsRes.data || [], songArtistRes.data || [], categoriesRes.error || songCategoryRes.error || recommendationsRes.error ? [] : (recommendationsRes.data || []));
+    renderFaithAccess(categoriesRes.data || [], songCategoryRes.data || [], songsRes.data || [], artistLinks, categoriesRes.error || songCategoryRes.error || recommendationsRes.error ? [] : (recommendationsRes.data || []));
   }
 
   document.addEventListener("DOMContentLoaded", loadHome);

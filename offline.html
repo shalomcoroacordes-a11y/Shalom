@@ -10,7 +10,7 @@
   <title>SHALOM Offline</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="site.webmanifest">
-  <link rel="stylesheet" href="offline.css?v=2">
+  <link rel="stylesheet" href="offline.css?v=3">
   <link rel="stylesheet" href="section-reader-web.css?v=2">
   <link rel="stylesheet" href="song-reader-cues.css?v=2">
   <link rel="stylesheet" href="assets/fonts/inter.css"><link rel="stylesheet" href="score-reader.css"><script src="song-chords.js?v=5" defer></script><script src="score-layout.js" defer></script><script src="score-reader.js" defer></script>
@@ -23,7 +23,7 @@
   <script src="mobile/src/catalog-incremental-sync.js?v=2" defer></script>
   <script src="mobile/src/studio-catalog.js?v=1" defer></script>
   <script src="mobile/src/song-versions-core.js?v=1" defer></script>
-  <script src="offline.js?v=8" defer></script>
+  <script src="offline.js?v=9" defer></script>
 </head>
 <body>
   <header class="app-header">
@@ -54,6 +54,7 @@
       <progress id="syncProgress" max="12" value="0" hidden aria-label="Progreso de descarga"></progress>
     </section>
     <section class="browse" aria-labelledby="browseTitle" id="browseSection">
+      <section id="offlineRepertoires" hidden aria-label="Repertorios descargados"></section>
       <div class="section-heading"><h2 id="browseTitle">Buscar en mis cantos</h2><span id="resultCount">0 resultados</span></div>
       <div class="filters">
         <label class="search-label">Buscar<input id="songSearch" type="search" placeholder="Título, frase o artista…" autocomplete="off"></label>
@@ -65,6 +66,7 @@
     </section>
     <section class="reader" id="songReader" hidden aria-labelledby="readerTitle">
       <button class="back-btn" id="backButton" type="button">← Regresar a mis cantos</button>
+      <nav id="repertoireSteps" aria-label="Orden del repertorio" hidden></nav>
       <p class="eyebrow" id="readerType">Canto</p>
       <h2 id="readerTitle">Canto</h2>
       <div class="reader-meta" id="readerMeta"></div>

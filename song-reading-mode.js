@@ -238,6 +238,7 @@
     actions.className = "song-reader-actions";
     actions.innerHTML = [
       '<button class="song-btn small-btn secondary" id="songReadingMode" type="button" aria-pressed="false">Modo lectura</button>',
+      '<button class="song-btn small-btn secondary" id="songOptionsToggle" type="button" aria-expanded="false" aria-controls="songMeta transposeBox capoControls songReaderPreferences songShare songPrint">Tono y opciones</button>',
       '<button class="song-btn small-btn secondary" id="songReadingSettings" type="button" aria-expanded="false">Ajustes</button>',
       '<button class="song-btn small-btn secondary" id="songShare" type="button">Compartir</button>',
       '<button class="song-btn small-btn secondary" id="songPrint" type="button">Imprimir</button>',
@@ -245,6 +246,15 @@
     ].join("");
 
     toolbar.insertBefore(actions, toolbar.querySelector(".song-reader-controls") || null);
+    const options = actions.querySelector("#songOptionsToggle");
+    let expanded = false;
+    const showOptions = () => {
+      toolbar.classList.toggle("is-compact", !expanded);
+      options.setAttribute("aria-expanded", String(expanded));
+      options.textContent = expanded ? "Cerrar opciones" : "Tono y opciones";
+    };
+    options.addEventListener("click", () => { expanded = !expanded; showOptions(); });
+    showOptions();
     actions.querySelector("#songReadingMode")?.addEventListener("click", () => setMode(!document.body.classList.contains("song-reading-mode")));
     actions.querySelector("#songReadingSettings")?.addEventListener("click", toggleSettings);
     actions.querySelector("#songShare")?.addEventListener("click", shareSong);

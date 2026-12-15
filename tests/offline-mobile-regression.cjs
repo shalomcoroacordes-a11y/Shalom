@@ -21,3 +21,5 @@ assert.match(controller,/retry\.failures=0;setCopy\(saved\)/);
 assert.match(controller,/if\(!manual\)retry\.failures=Math\.min\(retry\.failures\+1,5\)/);
 assert.match(controller,/retry\.failures&&clock\(\)-retry\.lastAttempt<AUTO_INTERVAL_MS\*Math\.pow\(2,retry\.failures\)/);
 console.log("Offline automatic backoff, atomic snapshot and Android accessibility contracts verified.");
+
+require("./offline-repertoire-navigation.cjs");

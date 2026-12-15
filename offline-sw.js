@@ -1,6 +1,6 @@
 /* El trabajador solamente guarda archivos públicos de SHALOM Offline.
    No intercepta el administrador ni almacena respuestas privadas de Supabase. */
-const VERSION = "shalom-offline-shell-v42-musical-versions";
+const VERSION = "shalom-offline-shell-v43-repertoires";
 const ASSETS = [
   "./offline.html",
   "./offline.css",
@@ -56,6 +56,17 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   const url = new URL(request.url);
+  // Prefer the current public page. On a failed navigation only, use the
+  // installed reader and its existing snapshot. Never cache the network page.
+  if (request.mode === "navigate" && url.pathname === new URL("./repertorios.html", self.registration.scope).pathname) {
+    event.respondWith(fetch(request).catch(async error => {
+      const cache = await caches.open(VERSION);
+      const fallback = await cache.match(new URL("./offline.html", self.registration.scope).href);
+      if (!fallback) throw error;
+      return fallback;
+    }));
+    return;
+  }
   if (!ASSET_PATHS.has(url.pathname)) return;
   event.respondWith(caches.open(VERSION).then(async (cache) => {
     const saved = await cache.match(request, { ignoreSearch: true });

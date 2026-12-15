@@ -270,49 +270,25 @@ async function renderRelatedSongs(song, relations) {
   }).join("");
 }
 
-function renderReaderOverview(type, title, subtitle) {
+function renderReaderOverview() {
   const toolbar = $("#songReaderToolbar");
   const lyrics = $("#songLyrics");
   if (!toolbar || !lyrics) return;
-  type = String(type || "").trim() || "Canción";
-  title = String(title || "").trim();
-  subtitle = String(subtitle || "").trim();
-
+  // The hero already contains the title, type and performer.
   if (!document.getElementById("songReaderOverview")) {
-    const overview = document.createElement("section");
+    const overview = document.createElement("nav");
     overview.id = "songReaderOverview";
-    overview.className = "song-reader-overview";
-
-    const copy = document.createElement("div");
-    copy.className = "song-reader-overview-copy";
-    const kicker = document.createElement("p");
-    kicker.className = "hero-kicker";
-    kicker.textContent = type;
-    const heading = document.createElement("h2");
-    heading.textContent = "Letra y acordes";
-    const description = document.createElement("p");
-    description.textContent = subtitle || (title ? `Consulta ${title} y prepara tu interpretación.` : "Prepara tu interpretación con letra, acordes y ajustes de tono.");
-    copy.append(kicker, heading, description);
-
-    const actions = document.createElement("div");
-    actions.className = "song-reader-overview-actions";
-    actions.innerHTML = '<a class="song-btn secondary" href="#songLyrics">Ir a la letra</a><a class="song-btn secondary" href="#relatedSongsSection">Relacionadas</a>';
-    overview.append(copy, actions);
+    overview.className = "song-reader-overview-actions";
+    overview.innerHTML = '<a class="song-btn secondary" href="#songLyrics">Ir a la letra</a><a class="song-btn secondary" href="#relatedSongsSection">Relacionadas</a>';
     toolbar.before(overview);
   }
-
   if (!document.getElementById("songLyricsHeading")) {
     const heading = document.createElement("div");
     heading.id = "songLyricsHeading";
     heading.className = "song-lyrics-heading";
-    heading.innerHTML = "<div><p class='hero-kicker'>Cancionero</p><h2>Letra y acordes</h2><p>Ajusta el tono, capo y tamaño de letra desde los controles.</p></div>";
+    heading.innerHTML = "<h2>Letra y acordes</h2>";
     lyrics.before(heading);
   }
-  const overview = $("#songReaderOverview");
-  const kicker = overview?.querySelector(".hero-kicker");
-  const description = overview?.querySelector(".song-reader-overview-copy > p:last-child");
-  if (kicker) kicker.textContent = type;
-  if (description) description.textContent = subtitle || (title ? `Consulta ${title} y prepara tu interpretación.` : "Prepara tu interpretación con letra, acordes y ajustes de tono.");
 }
 
 function renderSongFeedback(title, subtitle) {
@@ -356,7 +332,7 @@ function renderSong(song, relations) {
     categories: (relations.categories || []).map(item => item.name).filter(Boolean).slice(0, 4)
   });
   renderControls(relations);
-  renderReaderOverview(type, title, artistText ? `Por ${artistText}` : "Canción del cancionero.");
+  renderReaderOverview();
   renderChordLyrics();
   window.ShalomSongPreferences?.mount();
   window.ShalomSongReadingMode?.mount();

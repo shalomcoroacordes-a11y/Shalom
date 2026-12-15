@@ -25,7 +25,7 @@ const source=fs.readFileSync("admin-pro.js","utf8"),html=fs.readFileSync("admin.
 assert.ok(html.indexOf('src="admin-song-draft.js?v=1"')>=0&&html.indexOf('src="admin-song-draft.js?v=1"')<html.indexOf('src="admin-pro.js'));
 assert.match(source,/window\.ShalomAdminSongDraft\.fromSong\(song\)/);
 assert.match(source,/window\.ShalomAdminSongDraft\.capture\(AP.draft, data, collaborators\)/);
-assert.match(source,/if \(!song\) apEditorPosition.clear\("__new__"\)/);
+assert.match(source,/if \(!song && !saved\) apEditorPosition.clear\("__new__"\)/);
 assert.doesNotMatch(source,/const principal = artistLinks.find/);
 console.log("Admin draft: empty and existing song, revision, artist order, relations, source integrity, and form merge verified.");
 
@@ -33,3 +33,5 @@ console.log("Admin draft: empty and existing song, revision, artist order, relat
 assert.deepEqual(plain(api.mergeCollaborators(["a2","a3","missing"],[{id:"a2",checked:true},{id:"a4",checked:true}],"a1")),["a2","a3","missing","a4"]);
 assert.deepEqual(plain(api.mergeCollaborators(["a2","a3"],[{id:"a2",checked:false},{id:"a3",checked:true},{id:"a1",checked:true}],"a1")),["a3"]);
 assert.deepEqual(plain(api.mergeCollaborators(["a3","a2"],[{id:"a2",checked:true},{id:"a3",checked:true}],"a1")),["a3","a2"]);
+
+require("./admin-song-recovery.cjs");

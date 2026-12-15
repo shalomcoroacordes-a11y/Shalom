@@ -234,9 +234,6 @@
 
   .song-detail-page .hero { padding: 30px 0 22px; }
   .song-reader-shell { padding: 16px !important; }
-  .song-reader-overview { gap: 13px; padding-bottom: 16px; }
-  .song-reader-overview h2 { font-size: 1.55rem; }
-  .song-reader-overview p { font-size: .9rem; }
   .song-reader-overview-actions {
     display: grid;
     width: 100%;

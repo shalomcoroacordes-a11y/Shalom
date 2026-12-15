@@ -20,6 +20,8 @@ const recommendations=[{target_type:"song",target_id:"s",section_type:"cristiano
 context.renderFaithAccess(categories,links,songs,artistLinks,recommendations);
 assert.equal(section.dataset.homeAccessConfigured,"manual");assert.equal((section.innerHTML.match(/Canto &amp; fe/g)||[]).length,1);assert.match(section.innerHTML,/Coro Shalom · Tono D/);assert.doesNotMatch(section.innerHTML,/Oculto/);assert.match(section.innerHTML,/Alabanza/);assert.ok(section.innerHTML.indexOf("Canto &amp; fe")<section.innerHTML.indexOf("<h3>Cristiano"));
 assert.equal(insertions,2);
-const load=src.slice(src.indexOf("  async function loadHome()"));
-for(const name of ["categories","song_categories","song_artists","home_recommendations"])assert.equal((load.match(new RegExp('from\\("'+name+'"\\)',"g"))||[]).length,1,name);
+const load=src.slice(src.indexOf("  function loadLibrary()"));
+for(const name of ["songs","artists","categories","song_categories","song_artists","home_recommendations"])assert.equal((load.match(new RegExp('from\\("'+name+'"\\)',"g"))||[]).length,1,name);
 console.log("Home recommendations: shared queries, hierarchy counts, manual classification, visibility, deduplication and escaping verified.");
+
+require("./home-library.cjs");

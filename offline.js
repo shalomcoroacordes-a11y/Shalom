@@ -5,7 +5,7 @@
   const PUBLISHABLE_KEY = "sb_publishable_v5IM8FT4I63jqZPLBRO6hQ_eoR_vW6E";
   const TABLES = [
     "songs", "artists", "categories", "albums",
-    "song_artists", "song_categories", "album_songs", "song_links", "song_capo_versions"
+    "song_artists", "song_categories", "album_songs", "song_links", "song_capo_versions", "repertoires"
   ];
   const PAGE_SIZE = 250;
   const DB_NAME = "shalom-offline-cancionero-v1";
@@ -158,7 +158,7 @@
     $("#syncProgress").max=tables.length;
     for(const [index,table] of tables.entries()){
       setMessage("Descargando "+(index+1)+" de "+tables.length+": "+table.replaceAll("_"," ")+"…");
-      data[table]=await fetchAll(table,keys[table],legacy&&table==="song_studio_arrangements");
+      data[table]=await fetchAll(table,keys[table],legacy&&["song_studio_arrangements","repertoires"].includes(table));
       $("#syncProgress").value=index+1;
     }
     return data;
@@ -213,7 +213,7 @@
         state.snapshot=previous;
         state.summary=transport.songSummary(previous.data.songs,previous.data.songs);
         prepareData();savedSummary();renderFilters();renderList();
-        if(state.activeId){if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false);else backToList();}
+        if(state.activeId){if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false,currentEntry);else backToList();}
         setMessage("Estás al día. No hay novedades.");
         return;
       }
@@ -234,7 +234,7 @@
       savedSummary();
       renderFilters();
       renderList();
-      if (state.activeId) {if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false);else backToList();}
+      if (state.activeId) {if(state.songs.some(song=>song.id===state.activeId))showSong(state.activeId,false,currentEntry);else backToList();}
       setMessage(result.mode==="delta"||result.mode==="unchanged"?"Novedades guardadas. Tus cantos siguen disponibles sin internet.":"Copia completa guardada. Ya puedes desactivar internet y consultar tus cantos.");
       if (manual && navigator.storage && typeof navigator.storage.persist === "function") {
         try { await navigator.storage.persist(); } catch (_) { /* No todos los navegadores permiten persistencia. */ }
@@ -316,6 +316,7 @@
   }
 
   function renderFilters() {
+    renderRepertoires();
     const categories = $("#categoryFilter");
     const artists = $("#artistFilter");
     const previousCat = categories.value, previousArtist = artists.value;
@@ -514,7 +515,7 @@
     const shift = state.shift + capo.offset;
     if (window.ShalomChords?.render) {
       target.innerHTML = window.ShalomChords.render(song.lyrics || "Sin letra.", {
-        arrangement:song._studio,includeAnchors:!!window.ShalomScoreReader,
+        arrangement:song._studio,cueOverride:currentEntry?.item.cue_override,includeAnchors:!!window.ShalomScoreReader,
         transpose: (value) => String(value || "").split(/(\s+)/).map((token) =>
           /^[A-G](?:#|b)?/.test(token) ? transposeChord(token, shift) : token).join("")
       });
@@ -526,14 +527,92 @@
     mountSections();
     window.ShalomScoreReader?.upgrade(target).then(changed=>{if(changed&&state.activeId===song.id)mountSections();});
     const tone = state.shift === 0 ? "Tono original"
-      : (state.shift > 0 ? "+" : "") + state.shift + " semitonos";
+      : (state.shift > 0 ? "+" : "") + state.shift + (Math.abs(state.shift) === 1 ? " semitono" : " semitonos");
     $("#transposeLabel").textContent = ($("#capoPanel").hidden ? tone : tone + " · " + capo.label);
   }
 
-  function showSong(id, scroll = true) {
+  const repertoireLink = location.pathname.endsWith("/repertorios.html");
+  const requested = repertoireLink ? new URLSearchParams(location.search).get("id") : null;
+  let currentEntry = null;
+  let followedLink = false;
+
+  function renderRepertoires() {
+    const container = $("#offlineRepertoires");
+    const records = (state.snapshot?.data?.repertoires || [])
+      .filter(rep => rep.is_published === true && Array.isArray(rep.items))
+      .sort((a,b) => String(a.event_date || "9999").localeCompare(b.event_date || "9999"));
+    const songs = new Map(state.songs.map(song => [String(song.id), song]));
+    const available = records.some(rep => String(rep.id) === requested);
+    container.replaceChildren();
+    container.hidden = !records.length && !repertoireLink;
+    if (container.hidden) return;
+    container.append(simple("h2", "", "Repertorios descargados"));
+    if (!records.length || (requested && !available)) {
+      container.append(simple("p", "status", "Este repertorio no está en tu copia. Actualiza el catálogo cuando tengas conexión."));
+    }
+    if (requested && available) records.sort((a,b) => Number(String(b.id) === requested) - Number(String(a.id) === requested));
+    for (const rep of records) {
+      const details = simple("details");
+      details.open = String(rep.id) === requested || currentEntry?.rep.id === rep.id;
+      const name = rep.title || "Repertorio";
+      details.append(simple("summary", "", [name, rep.event_date, rep.items.length + " cantos"].filter(Boolean).join(" · ")));
+      if (rep.notes) details.append(simple("p", "status", rep.notes));
+      const entries = rep.items.map((item,index) => ({item, index, rep, song:songs.get(String(item?.song_id)), details}));
+      for (const entry of entries) {
+        const {item,index,song} = entry;
+        const row = simple("button", "song-item");
+        row.type = "button";
+        row.disabled = !song;
+        const copy = simple("span");
+        copy.append(simple("strong", "", [index + 1, item?.moment, song?.title || "Canto sin descargar"].filter(Boolean).join(" · ")));
+        if (item?.notes) copy.append(simple("small", "", item.notes));
+        row.append(copy);
+        row.addEventListener("click", () => playEntry(entries, index));
+        details.append(row);
+      }
+      container.append(details);
+    }
+    if (repertoireLink && !followedLink) {
+      followedLink = true;
+      requestAnimationFrame(() => container.scrollIntoView({block:"start"}));
+    }
+  }
+
+  function playEntry(entries,index) {
+    const entry = entries[index];
+    if (!entry?.song) return;
+    const {song,item,rep} = entry;
+    const capo = item.capo_id;
+    const desired = capo === "main" ? capo : "version:" + capo;
+    const options = window.ShalomOfflineCapo.optionsForSong(song);
+    const selected = options.find(option => option.id === desired);
+    state.capoChoice = selected?.id || "original";
+    state.shift = Number.isInteger(item.shift) && Math.abs(item.shift) <= 11 ? item.shift : 0;
+    currentEntry = entry;
+    const nav = $("#repertoireSteps");
+    const label = [rep.title, (index + 1) + " de " + entries.length, item.moment, item.notes];
+    if (capo && capo !== "none" && !selected) label.push("Capo no disponible en esta copia");
+    nav.replaceChildren(simple("p", "", label.filter(Boolean).join(" · ")));
+    for (const delta of [-1,1]) {
+      let next = index + delta;
+      while (entries[next] && !entries[next].song) next += delta;
+      const button = simple("button", "small-btn", delta < 0 ? "Anterior" : "Siguiente");
+      button.type = "button";
+      button.disabled = !entries[next];
+      button.addEventListener("click", () => playEntry(entries, next));
+      nav.append(button);
+    }
+    showSong(song.id, true, entry);
+  }
+
+  function showSong(id, scroll = true, entry = null) {
     const song = state.songs.find((row) => row.id === id);
     if (!song) return;
-    if (state.activeId !== id) {
+    const leaveRepertoire = currentEntry && !entry;
+    currentEntry = entry;
+    $("#repertoireSteps").hidden = !entry;
+    $("#backButton").textContent = entry ? "← Volver al repertorio" : "← Regresar a mis cantos";
+    if (!entry && (state.activeId !== id || leaveRepertoire)) {
       state.shift = 0;
       state.capoChoice = "original";
     }
@@ -598,6 +677,13 @@
     document.querySelector(".sync-card").hidden = false;
     state.activeId = "";
     state.capoChoice = "original";
+    if (currentEntry) {
+      const target = currentEntry.details;
+      currentEntry = null;
+      if (target.isConnected) { target.open = true; target.scrollIntoView({block:"center"}); return; }
+      $("#offlineRepertoires").scrollIntoView();
+      return;
+    }
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 

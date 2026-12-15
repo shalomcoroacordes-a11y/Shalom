@@ -48,7 +48,9 @@
     const capos = caposRes.data || [];
     const pendingMessages = messagesRes.data || [];
     const invalidUrls = links.filter(row => { try { const u = new URL(String(row.url || "")); return !["https:", "http:"].includes(u.protocol); } catch { return true; } });
-    const chordReview = songs.filter(row => String(row.lyrics || "").trim() && !/(\[[A-G](?:#|b)?(?:m|maj|min|sus|dim|aug|add|\d|\/|\])|\b(?:Do|Re|Mi|Fa|Sol|La|Si)(?:m|#|b)?\b)/i.test(String(row.lyrics || "")));
+    const chordReview = songs.filter(song => String(song.lyrics || "").trim() &&
+      !window.ShalomChords.sourceRows(song.lyrics).some(({row}) =>
+        row.kind === "chords" || row.kind === "chordsOnly"));
 
     const songById = new Map(songs.map((row) => [String(row.id), row]));
     const artistById = new Map(artists.map((row) => [String(row.id), row]));

@@ -22,6 +22,8 @@ const AP = {
   draft: null,
   songEdit: null,
   songSaving: false,
+  recovery: null,
+  dirty: false,
   collaboratorsOpen: false,
   links: [],
   capos: []
@@ -69,14 +71,17 @@ function apEmpty(text) { return `<div class="admin-empty">${apEsc(text)}</div>`;
 function apSortRows(rows, label) { return [...(rows || [])].sort((a, b) => String(label(a)).localeCompare(String(label(b)), "es")); }
 
 function apResetDraft(song) {
-  const prepared = window.ShalomAdminSongDraft.fromSong(song);
-  AP.edits.song = prepared.songEdit.id;
+  const saved = AP.recovery?.read(song?.id);
+  const prepared = saved || window.ShalomAdminSongDraft.fromSong(song);
+  AP.dirty = Boolean(saved);
+  AP.edits.song = song?.id || null;
+  AP.recovery?.select(AP.edits.song);
   AP.songEdit = prepared.songEdit;
   AP.draft = prepared.draft;
   AP.collaboratorsOpen = false;
   AP.links = prepared.links;
   AP.capos = prepared.capos;
-  if (!song) apEditorPosition.clear("__new__");
+  if (!song && !saved) apEditorPosition.clear("__new__");
 }
 function apCaptureSongDraft() {
   const form = ap$("#songAdminForm");
@@ -85,6 +90,7 @@ function apCaptureSongDraft() {
   const choices = ap$$("input[name='collaborator']", form).map(input=>({id:input.value,checked:input.checked}));
   const collaborators = window.ShalomAdminSongDraft.mergeCollaborators(AP.draft.collaborators, choices, data.main_artist_id);
   AP.draft = window.ShalomAdminSongDraft.capture(AP.draft, data, collaborators);
+  AP.recovery?.save(AP);
 }
 function apDraftValue(key) { return AP.draft?.[key] ?? ""; }
 function apCategoryPath(item) {
@@ -297,10 +303,44 @@ function apBindAlbums() {
   ap$$("[data-delete-album]").forEach((button) => button.addEventListener("click", () => apDeleteAlbum(button.dataset.deleteAlbum)));
   apBindShowMore();
 }
+function apDiscardDraft() {
+  if (AP.songSaving || (AP.dirty && !confirm("¿Descartar los cambios de este canto en esta pestaña?"))) return;
+  AP.recovery?.remove(AP.edits.song);
+  apResetDraft();
+  apRenderView();
+}
 function apBindSongs() {
   window.ShalomScoreReader?.upgrade(ap$(".admin-preview-lyrics"));
   const form = ap$("#songAdminForm");
   form?.addEventListener("submit", apSaveSong);
+  const recoveryStatus = document.createElement("small");
+  recoveryStatus.setAttribute("role", "status");
+  form?.prepend(recoveryStatus);
+  const markDirty = () => {
+    AP.dirty = true;
+    const source = AP.edits.song && AP.songs.find(song => song.id === AP.edits.song);
+    recoveryStatus.textContent = source && source.updated_at !== AP.songEdit.expected
+      ? "El catálogo cambió. Copia tu borrador antes de descartarlo y revisa la versión actual."
+      : "Borrador en esta pestaña · Sin publicar";
+  };
+  if (AP.dirty) markDirty();
+  form?.addEventListener("input", e => {
+    if (e.target.name !== "collaborator_query") markDirty();
+  }, true);
+  form?.addEventListener("change", e => {
+    if (e.target.name && e.target.name !== "collaborator_query") {
+      markDirty();
+      apCaptureSongDraft();
+    }
+  });
+  if (!AP.edits.song) {
+    const discard = document.createElement("button");
+    discard.className = "song-btn small-btn secondary";
+    discard.type = "button";
+    discard.textContent = "Descartar borrador";
+    discard.addEventListener("click", apDiscardDraft);
+    form.querySelector(".admin-actions")?.append(discard);
+  }
   if (form && AP.edits.song && window.ShalomStudioEntry) {
     const b = document.createElement("button");
     b.type = "button";
@@ -342,7 +382,7 @@ function apBindSongs() {
     let generation=0;
     const options=()=>({source:lyricsEditor.value,key:ap$('[name="tone"]')?.value||"",onApply:(next,previous)=>{
       if(!lyricsEditor.isConnected||lyricsEditor.value!==previous)throw Error("El borrador cambió. Vuelve a abrir el editor.");
-      lyricsEditor.value=next;apCaptureSongDraft();apUpdatePreview();
+      lyricsEditor.value=next;markDirty();apCaptureSongDraft();apUpdatePreview();
     }});
     function showLyrics(){generation++;apMusicalSession?.destroy();apMusicalSession=null;host.hidden=true;lyricsEditor.hidden=false;lyricsTab.setAttribute("aria-pressed","true");musicTab.setAttribute("aria-pressed","false");musicTab.disabled=false;}
     lyricsTab.addEventListener("click",showLyrics);
@@ -361,7 +401,7 @@ function apBindSongs() {
   }
   ["scroll", "click", "keyup", "select"].forEach((type) => lyricsEditor?.addEventListener(type, apRememberEditorPosition, type === "scroll" ? { passive: true } : false));
   apRestoreEditorPosition();
-  ap$("#songMainArtist")?.addEventListener("change", () => { apCaptureSongDraft(); AP.draft.collaborators = (AP.draft.collaborators || []).filter((id) => apId(id) !== apId(AP.draft.main_artist_id)); AP.draft.album_id = ""; apRenderView(); });
+  ap$("#songMainArtist")?.addEventListener("change", () => { apCaptureSongDraft(); AP.draft.collaborators = (AP.draft.collaborators || []).filter((id) => apId(id) !== apId(AP.draft.main_artist_id)); AP.draft.album_id = ""; AP.recovery?.save(AP); apRenderView(); });
   const collaboratorsPanel=ap$("#songCollaborators");
   function refreshCollaborators(){
     const query=apNorm(ap$("#collaboratorSearch")?.value).trim();
@@ -381,11 +421,11 @@ function apBindSongs() {
   }
   ap$("#addLinkDraft")?.addEventListener("click", apAddLinkDraft);
   ap$("#addCapoDraft")?.addEventListener("click", apAddCapoDraft);
-  ap$$("[data-remove-link]").forEach((button) => button.addEventListener("click", () => { apCaptureSongDraft(); AP.links.splice(Number(button.dataset.removeLink), 1); apRenderView(); }));
-  ap$$("[data-remove-capo]").forEach((button) => button.addEventListener("click", () => { apCaptureSongDraft(); AP.capos.splice(Number(button.dataset.removeCapo), 1); apRenderView(); }));
+  ap$$("[data-remove-link]").forEach((button) => button.addEventListener("click", () => { apCaptureSongDraft(); AP.links.splice(Number(button.dataset.removeLink), 1); markDirty(); AP.recovery?.save(AP); apRenderView(); }));
+  ap$$("[data-remove-capo]").forEach((button) => button.addEventListener("click", () => { apCaptureSongDraft(); AP.capos.splice(Number(button.dataset.removeCapo), 1); markDirty(); AP.recovery?.save(AP); apRenderView(); }));
   ap$$("[data-add-section]").forEach((button) => button.addEventListener("click", () => apInsertSection(button.dataset.addSection)));
   ap$("#newSongDraft")?.addEventListener("click", () => { apResetDraft(); apRenderView(); });
-  ap$("[data-cancel-song]")?.addEventListener("click", () => { apResetDraft(); apRenderView(); });
+  ap$("[data-cancel-song]")?.addEventListener("click", apDiscardDraft);
   ap$("#songFilter")?.addEventListener("input", (event) => { AP.filters.songs = event.target.value; AP.limits.songs = 8; apRenderView(); });
   ap$("#songArtistFilter")?.addEventListener("change", (event) => { AP.filters.songArtist = event.target.value; AP.limits.songs = 8; apRenderView(); });
   ap$("#songCategoryFilter")?.addEventListener("change", (event) => { AP.filters.songCategory = event.target.value; AP.limits.songs = 8; apRenderView(); });
@@ -396,7 +436,6 @@ function apBindSongs() {
 }
 function apBindDonations() { ap$("#donationAdminForm")?.addEventListener("submit", apSaveDonation); }
 function apUpdatePreview() {
-  apCaptureSongDraft();
   const preview = ap$(".admin-preview-card");
   if (!preview) return;
 
@@ -425,9 +464,9 @@ function apUpdatePreview() {
   }
   window.ShalomScoreReader?.upgrade(preview.querySelector(".admin-preview-lyrics"));
 }
-function apInsertSection(name) { const textarea = ap$("#songLyricsField"); if (!textarea) return; if(textarea.hidden) ap$("[data-lyrics-tab]")?.click(); const start = textarea.selectionStart ?? textarea.value.length; const end = textarea.selectionEnd ?? start; const text = `\n[${name}]\n`; textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end); textarea.focus(); textarea.setSelectionRange(start + text.length, start + text.length); apCaptureSongDraft(); apUpdatePreview(); }
-function apAddLinkDraft() { apCaptureSongDraft(); const draft = AP.draft; if (!draft.new_link_title || !draft.new_link_url) { apNote("Escribe título y URL para el enlace.", true); return; } AP.links.push({ title: draft.new_link_title, link_type: draft.new_link_type || "Tutorial", platform: draft.new_link_platform || "", url: draft.new_link_url, sort_order: AP.links.length }); Object.assign(AP.draft, { new_link_title: "", new_link_url: "" }); apRenderView(); }
-function apAddCapoDraft() { apCaptureSongDraft(); const draft = AP.draft, position = Number(draft.new_capo_position || 0); if (position < 1 || !draft.new_capo_key) { apNote("Indica una posición válida y las figuras de la versión de capo.", true); return; } AP.capos.push({ label: draft.new_capo_label || `Capo ${position} · ${draft.new_capo_key}`, capo_position: position, capo_key: draft.new_capo_key, sort_order: AP.capos.length }); Object.assign(AP.draft, { new_capo_label: "", new_capo_position: "0", new_capo_key: "" }); apRenderView(); }
+function apInsertSection(name) { const textarea = ap$("#songLyricsField"); if (!textarea) return; if(textarea.hidden) ap$("[data-lyrics-tab]")?.click(); const start = textarea.selectionStart ?? textarea.value.length; const end = textarea.selectionEnd ?? start; const text = `\n[${name}]\n`; textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end); AP.dirty = true; textarea.focus(); textarea.setSelectionRange(start + text.length, start + text.length); apCaptureSongDraft(); apUpdatePreview(); }
+function apAddLinkDraft() { apCaptureSongDraft(); const draft = AP.draft; if (!draft.new_link_title || !draft.new_link_url) { apNote("Escribe título y URL para el enlace.", true); return; } AP.links.push({ title: draft.new_link_title, link_type: draft.new_link_type || "Tutorial", platform: draft.new_link_platform || "", url: draft.new_link_url, sort_order: AP.links.length }); Object.assign(AP.draft, { new_link_title: "", new_link_url: "" }); AP.dirty = true; AP.recovery?.save(AP); apRenderView(); }
+function apAddCapoDraft() { apCaptureSongDraft(); const draft = AP.draft, position = Number(draft.new_capo_position || 0); if (position < 1 || !draft.new_capo_key) { apNote("Indica una posición válida y las figuras de la versión de capo.", true); return; } AP.capos.push({ label: draft.new_capo_label || `Capo ${position} · ${draft.new_capo_key}`, capo_position: position, capo_key: draft.new_capo_key, sort_order: AP.capos.length }); Object.assign(AP.draft, { new_capo_label: "", new_capo_position: "0", new_capo_key: "" }); AP.dirty = true; AP.recovery?.save(AP); apRenderView(); }
 
 async function apSaveArtist(event) { event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget).entries()); if (!String(data.name || "").trim()) return; const payload = { name: String(data.name).trim(), slug: apSlug(data.name), artist_type: String(data.artist_type || "").trim() || "general", description: String(data.description || "").trim() || null }; const result = AP.edits.artist ? await AdminPro.from("artists").update(payload).eq("id", AP.edits.artist) : await AdminPro.from("artists").insert([payload]); if (result.error) { apNote(`Error: ${result.error.message}`, true); return; } AP.edits.artist = null; await apRefresh("Artista guardado."); }
 async function apSaveAlbum(event) { event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget).entries()); const payload = { artist_id: data.artist_id, title: String(data.title || "").trim(), slug: apSlug(data.title), sort_order: Number(data.sort_order || 0), description: String(data.description || "").trim() || null }; if (!payload.artist_id || !payload.title) { apNote("Selecciona artista y escribe el nombre del álbum.", true); return; } const result = AP.edits.album ? await AdminPro.from("albums").update(payload).eq("id", AP.edits.album) : await AdminPro.from("albums").insert([payload]); if (result.error) { apNote(`Error: ${result.error.message}`, true); return; } AP.edits.album = null; await apRefresh("Álbum guardado."); }
@@ -449,6 +488,7 @@ async function apSaveSong(event) {
   // A retry after an ambiguous network result reuses the same identifier; it cannot create a duplicate.
   try { if (!edit.id) edit.id = crypto.randomUUID(); }
   catch { apNote("No se pudo generar un identificador seguro para el canto.", true); return; }
+  AP.recovery?.save(AP);
   const payload = apSongPublication(draft, edit.id, edit.expected);
   const snapshot = JSON.stringify([draft, AP.links, AP.capos]);
   const current = () => AP.user?.id === owner && AP.songEdit === edit;
@@ -476,11 +516,14 @@ async function apSaveSong(event) {
     if (!current()) return;
     // Preserve changes typed while a request was pending; advance only the confirmed revision.
     if (JSON.stringify([AP.draft, AP.links, AP.capos]) !== snapshot) {
+      AP.recovery?.remove(AP.edits.song);
       edit.expected = result.data.updated_at;
       AP.edits.song = edit.id;
+      AP.recovery?.save(AP);
       await apRefresh("Se guardó la revisión enviada. Tus cambios posteriores siguen en el editor.");
       return;
     }
+    AP.recovery?.remove(AP.edits.song);
     apResetDraft();
     await apRefresh("Canción guardada.");
   } catch (error) {
@@ -503,7 +546,20 @@ async function apDeleteSong(id) {
 async function apSaveDonation(event) { event.preventDefault(); const raw = Object.fromEntries(new FormData(event.currentTarget).entries()); const payload = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, String(value || "").trim() || null])); const result = AP.donation?.id ? await AdminPro.from("donation_settings").update(payload).eq("id", AP.donation.id) : await AdminPro.from("donation_settings").insert([payload]); if (result.error) { apNote(`Error: ${result.error.message}`, true); return; } await apRefresh("Datos de donación guardados."); }
 async function apRefresh(message) { try { await apLoadData(); apRenderShell(); apNote(message); } catch (error) { apNote(`Error: ${error.message || "No se pudo actualizar."}`, true); } }
 
+let apAuthGeneration = 0;
+let apDraftOwner = null;
 async function apSetSession(session) {
+  const generation = ++apAuthGeneration;
+  if (apDraftOwner !== session?.user?.id) {
+    AP.recovery?.signOut();
+    AP.recovery = null;
+    AP.draft = AP.songEdit = AP.edits.song = null;
+    AP.dirty = false;
+    AP.links = [];
+    AP.capos = [];
+    apDraftOwner = null;
+    ap$("#adminWorkspace")?.replaceChildren();
+  }
   // No mostrar herramientas por el solo hecho de estar autenticado:
   // cada acceso debe estar autorizado en la lista privada de Supabase.
   AP.user = null;
@@ -512,6 +568,7 @@ async function apSetSession(session) {
   if (!session?.user) return;
   try {
     const { data: authorized, error: authError } = await AdminPro.rpc("jhd_is_admin");
+    if (generation !== apAuthGeneration) return;
     if (authError) throw authError;
     if (authorized !== true) {
       await AdminPro.auth.signOut();
@@ -520,12 +577,19 @@ async function apSetSession(session) {
       return;
     }
     AP.user = session.user;
+    apDraftOwner = AP.user.id;
+    AP.recovery ||= window.ShalomAdminRecovery.create(apDraftOwner, () => sessionStorage, text => apNote(text, true));
     ap$("#adminLoginSection")?.classList.add("admin-hidden");
     ap$("#adminWorkspace")?.classList.remove("admin-hidden");
     await apLoadData();
-    if (!AP.draft) apResetDraft();
+    if (generation !== apAuthGeneration) return;
+    if (!AP.draft) {
+      const recent = AP.recovery.recent();
+      apResetDraft(AP.songs.find(song => song.id === recent));
+    }
     apRenderShell();
   } catch (error) {
+    if (generation !== apAuthGeneration) return;
     AP.user = null;
     ap$("#adminLoginSection")?.classList.remove("admin-hidden");
     ap$("#adminWorkspace")?.classList.add("admin-hidden");

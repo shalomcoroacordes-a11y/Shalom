@@ -1,0 +1,11 @@
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const src = fs.readFileSync("admin-catalog-check.js", "utf8");
+const begin = src.indexOf("    const chordReview =");
+const end = src.indexOf("    const songById",begin);
+assert.ok(begin>0&&end>begin);
+const songs = ["[Estrofa]\n(C)Vamos (G)hoy", "C   Am   G\nCaminamos", "F   G   Am", "Solo texto", ""].map(lyrics => ({lyrics}));
+const result = vm.runInNewContext(src.slice(begin,end)+"\nchordReview;", {songs,window:{ShalomChords:require("../song-chords")}});
+assert.deepEqual(result.map(item => item.lyrics),["Solo texto"]);
+console.log("Maintenance uses the same chord layouts that the reader renders.");

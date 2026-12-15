@@ -71,6 +71,8 @@
       AP.draft.category_id = AP.draft.category_ids[0] || "";
       const hidden = document.querySelector("#songAdminForm input[name='category_id']");
       if (hidden) hidden.value = AP.draft.category_id;
+      AP.dirty = true;
+      AP.recovery?.save(AP);
       updateSelected();
     }
     function choose(id, yes) {

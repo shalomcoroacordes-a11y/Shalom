@@ -79,3 +79,5 @@ function publicationFixture({edit=true, response, networkError, pending}={}){
  assert.equal(switched.state.draft.title,"Otro canto");assert.equal(switched.refreshes.length,0);
  console.log("Atomic web song publication: one RPC, original revision, deduplication, ambiguous retry, conflict and later edits preserved.");
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+require("./admin-catalog-chords.cjs");
