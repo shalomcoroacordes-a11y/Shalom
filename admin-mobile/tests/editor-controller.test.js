@@ -14,7 +14,7 @@ async function test(){
  gate=new Promise(r=>{release=r});const old=e.save(false);e.reset();begin("b");e.update("title","Otra cuenta");release();assert.equal(await old,false);assert.equal(view.form.title,"Otra cuenta");assert.equal(saved.length,1);
  gate=null;e.leave();dialog[2][1].onPress();assert.equal(view.tab,"Cantos");assert.equal(view.form,null);
  begin();e.update("title","Guardado confirmado");refreshFail=true;assert.equal(await e.save(false),true);assert.equal(view.tab,"Pendientes");assert.match(notices.at(-1),/Borrador guardado/);
- begin();e.update("title","Sin letra");e.update("lyrics","");const before=writes.length;assert.equal(await e.save(false),false);assert.equal(writes.length,before);assert.match(dialog[1],/Falta el campo: lyrics/);
+ begin();e.update("title","Sin letra");e.update("lyrics","");const before=writes.length;assert.equal(await e.save(true),false);assert.equal(writes.length,before);assert.match(dialog[1],/Falta el campo: lyrics/);assert.equal(await e.save(false),true);assert.equal(writes.at(-1).draft.status,"draft");
  console.log("Admin editor: save deduplication, unsaved edits, failure, late response and exit verified.");
 }
 test().catch(error=>{console.error(error);process.exitCode=1});

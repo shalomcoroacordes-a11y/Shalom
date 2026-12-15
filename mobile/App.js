@@ -24,6 +24,7 @@ const SettingsScreen=require("./src/settings-screen-ui");
 const {MoreScreen,ExploreScreen,AlbumsScreen}=require("./src/exploration-screens-ui");
 const {FAVORITES_KEY,parseFavorites,hasFavorite}=require("./src/favorites");
 const HomeScreen=require("./src/home-screen-ui");
+const {Rehearsal,RehearsalHome}=require("./src/rehearsal-ui");
 const PersonalCollectionsScreen=require("./src/personal-ui");
 const SongActionsSheet=require("./src/song-actions-ui");
 const StudioCollections=require("./src/studio-collections");
@@ -99,6 +100,13 @@ function AppScreen() {
  // Android edge-to-edge: reserve the status-bar area exactly once.
  const topInset=Platform.OS==="android"?Math.max(insets.top||0,StatusBar.currentHeight||0):Math.max(0,insets.top||0);
  const [copy,setCopy]=useState(null);
+ const [rehearsal,startRehearsal]=useState(null);
+ const rehearsalMark=useRef(null);
+ const rehearsalWrites=useRef(Promise.resolve());
+ function rememberRehearsal(mark){
+  rehearsalMark.current=mark;
+  rehearsalWrites.current=rehearsalWrites.current.then(()=>setMetadata("rehearsal_position",JSON.stringify(mark))).catch(()=>{setError("No se pudo guardar el punto del ensayo.")});
+ }
  const [loaded,setLoaded]=useState(false);
 
  const [wifiOnly,setWifiOnly]=useState(true);
@@ -282,7 +290,7 @@ function AppScreen() {
   (async()=>{
    try{
     const [snapshot,n,prefs]=await Promise.all([
-     getCatalog(),networkState().catch(()=>({online:false,wifi:false})),getMetadataBatch({wifi_only:"true",last_read:"",[FAVORITES_KEY]:"[]",[PERSONAL_KEY]:"",[PROFILE_KEY]:"",[NOTATION_KEY]:"en"})
+     getCatalog(),networkState().catch(()=>({online:false,wifi:false})),getMetadataBatch({wifi_only:"true",rehearsal_position:"",last_read:"",[FAVORITES_KEY]:"[]",[PERSONAL_KEY]:"",[PROFILE_KEY]:"",[NOTATION_KEY]:"en"})
     ]);
     const pref=prefs.wifi_only,last=prefs.last_read,likedRaw=prefs[FAVORITES_KEY],personalRaw=prefs[PERSONAL_KEY],profileRaw=prefs[PROFILE_KEY];
     if(!enabled)return;
@@ -292,6 +300,10 @@ function AppScreen() {
     const savedPersonal=parseStore(personalRaw),savedProfile=parseProfile(profileRaw);
     personalRef.current=savedPersonal;profileRef.current=savedProfile;
     setPersonal(savedPersonal);setProfile(savedProfile);
+    try{
+     const mark=JSON.parse(prefs.rehearsal_position||"null");
+     if(mark&&typeof mark.partId==="string"&&Number.isInteger(mark.shift)&&Math.abs(mark.shift)<=11&&Number.isInteger(mark.section)&&mark.section>=-1&&["Voz","Guitarra","Teclado","Bajo","Percusión"].includes(mark.mode))rehearsalMark.current=mark;
+    }catch{}
     if(last){try{setLastRead(JSON.parse(last))}catch(_){}}setLoaded(true);
     if(n.online)tryAuto();
    }catch(e){if(enabled){setLoaded(true);setError("No se pudo abrir la biblioteca local: "+e.message)}}
@@ -331,7 +343,8 @@ function AppScreen() {
  function renderSettings(){
   return h(SettingsScreen,{S,C,title,label,Card,Btn,copy,model,wifiOnly,changeWifi,busy,manualSync,fullSync,syncSummary,progress,error,goTab,openWeb,renderNotationControl});
  }
- function renderHome(){return h(HomeScreen,{S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error});}
+ function renderHome(){return h(HomeScreen,{S,C,HOME_IMAGES,
+  rehearsalCard:h(RehearsalHome,{personal,songs:model.songs,onStart:startRehearsal,onReceive:()=>goTab("Mis colecciones",{personalAction:"import"})}),label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error});}
  function renderSongs(){return h(SongsScreen,{S,C,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,onlyLiked,typeFilter,setOnlyLiked,setTypeFilter,setCountLimit,query,setQuery,resetScroll:resetSongListScroll,goTab,copy,busy,manualSync,eligible,countLimit,likedSet,selectSong,toggleLike,setActionSongId,versionsForSong:model.versionsForSong,openVersionFamily:(song,ids)=>openDetail({type:"versions",id:song.id,ids})});}
  function renderArtists(){return h(ArtistsScreen,{S,icons:HOME_IMAGES,label,type,Btn,SectionEmpty,filteredArtists,query,setQuery,setCountLimit,libraryFiltersVisible,setLibraryFiltersVisible,artistTypeFilter,setArtistTypeFilter,countLimit,model,openDetail});}
  function renderCategories(){return h(CategoriesScreen,{S,label,type,SectionHero,SectionFilterBar,SectionSearch,SectionListCard,SectionEmpty,model,folderId,folderType,query,setFolderType,setFolderId,setQuery,sectionSearchOpen,selectSong});}
@@ -504,7 +517,7 @@ function AppScreen() {
   :detail?.type==="album"&&focusedAlbum?renderAlbumDetail(focusedAlbum)
   :tab==="Canciones"?renderSongs():tab==="Popurrís"?renderMedleys():tab==="Artistas"?renderArtists()
   :tab==="Categorías"?renderCategories():tab==="Álbumes"?renderAlbums():tab==="Explorar"?renderExplore():tab==="Repertorios"?renderRepertoires()
-  :tab==="Mis colecciones"?h(PersonalCollectionsScreen,{icons:HOME_IMAGES,store:personal,onChange:savePersonal,songs:model.songs,versionsForSong:model.versionsForSong,renderScore:renderMultiReadingScore,collectionScoreRows,showReaderCues,setShowReaderCues,renderNotationControl,onSelectSong:selectSong,onSongOptions:openCollectionSong,onStudioPart:openStudioPart,onStudioCollection:openStudioCollection,filterKind:personalFilter,onClearFilter:()=>setPersonalFilter(null),
+  :tab==="Mis colecciones"?h(PersonalCollectionsScreen,{onPerform:startRehearsal,icons:HOME_IMAGES,store:personal,onChange:savePersonal,songs:model.songs,versionsForSong:model.versionsForSong,renderScore:renderMultiReadingScore,collectionScoreRows,showReaderCues,setShowReaderCues,renderNotationControl,onSelectSong:selectSong,onSongOptions:openCollectionSong,onStudioPart:openStudioPart,onStudioCollection:openStudioCollection,filterKind:personalFilter,onClearFilter:()=>setPersonalFilter(null),
     registerBack:registerNestedBack,initialNav:personalNavRef.current,onNavChange:next=>{personalNavRef.current=next;},onReadingChange:onPersonalReadingChange,immersiveActive,onToggleFullscreen:toggleFullscreen})
    :tab==="Perfil"?h(ProfileScreen,{icons:HOME_IMAGES,profile,onChange:saveProfile,likedSongs:model.songs.filter(s=>likedSet.has(String(s.id))),
      personal,openSong:selectSong,onLiked:toggleLike,onCollections:(kind,action)=>goTab("Mis colecciones",{personalKind:kind||null,personalAction:action||null}),
@@ -583,6 +596,7 @@ function AppScreen() {
      h(Image,{source:homeIcon,resizeMode:"contain",style:[S.homeNavIcon,{tintColor:selected?C.green:C.muted}],accessible:false}),
      h(Text,{style:[S.navText,selected&&{color:C.green}],numberOfLines:2,
        adjustsFontSizeToFit:true,minimumFontScale:.78,allowFontScaling:false},name));})) : null,
+  rehearsal?h(Rehearsal,{entry:rehearsal,songs:model.songs,onClose:()=>startRehearsal(null),onRemember:rememberRehearsal,initial:rehearsalMark.current?.entryId===rehearsal.id?rehearsalMark.current:null}):null,
   actionSong?h(SongActionsSheet,{icons:HOME_IMAGES,key:String(actionSong.id),song:actionSong,
    liked:hasFavorite(likedIds,actionSong.id),offline:Boolean(copy?.syncedAt),
    store:personal,versionOptions:model.versionsForSong(actionSong.id),initialAdd:!!actionContext?.initialAdd,onDismiss:()=>setActionSongId(null),context:actionContext?.initialAdd?null:actionContext,onSaveCues:actionContext?.personalTarget?value=>{const next=updateOccurrenceCues(personalRef.current,actionContext.personalTarget,actionSong,actionContext.lyrics,actionContext.override,value);savePersonal(next,{notice:"Indicaciones actualizadas solo en esta colección"});}:null,onOpenOriginal:actionContext?()=>selectSong(actionSong):null,

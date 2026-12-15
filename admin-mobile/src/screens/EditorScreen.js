@@ -10,7 +10,7 @@ const {Field}=require("../components/EditorFields");
 const StudioHistory=require("./StudioHistory");
 const SongRelationsScreen=require("./SongRelationsScreen");
 const h=React.createElement;
-function EditorScreen({form,selectedType,section,update,adminBack,setSection,lists,localId,editing,studioStatus,openStudio,openLyricCues,listStudioHistory,chooseStudioHistory,historyOwner,editorSaving,saveDraft,access,offline,relationService}){
+function EditorScreen({preview,form,selectedType,section,update,adminBack,setSection,lists,localId,editing,studioStatus,openStudio,openLyricCues,listStudioHistory,chooseStudioHistory,historyOwner,editorSaving,saveDraft,access,offline,relationService}){
   if(!form)return null;
   const specs=FIELDS[selectedType]||[];
   const song=selectedType==="songs";
@@ -33,8 +33,8 @@ function EditorScreen({form,selectedType,section,update,adminBack,setSection,lis
    song&&form._musical_version?txt("Versión: "+form._musical_version.label+" · Borrador independiente. Se publica únicamente con su vínculo confirmado; si el servidor no está preparado, el borrador se conserva.",S.note):null,
    h(View,{style:S.divider}),
    h(View,{style:{gap:9}},button(editorSaving?"Guardando…":"Guardar borrador local",()=>saveDraft(false),"secondary",editorSaving),
-    button("Enviar a publicación",()=>saveDraft(true),null,editorSaving||(!canPublish(access,selectedType)&&!offline))),
-   txt("Sin internet se guarda localmente. La publicación se confirma solo después de verificar sesión y permisos en Supabase.",S.note)
+    button(preview?"Aplicar en la práctica":"Enviar a publicación",()=>saveDraft(true),null,editorSaving||(!canPublish(access,selectedType)&&!offline))),
+   txt(preview?"La práctica no modifica el catálogo público.":"Sin internet se guarda localmente. La publicación se confirma solo después de verificar sesión y permisos en Supabase.",S.note)
   );
  }
 module.exports=EditorScreen;

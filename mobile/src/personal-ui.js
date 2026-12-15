@@ -4,7 +4,8 @@ const {View,Text,TextInput,Pressable,Share,Alert,Image}=require("react-native");
 const Clipboard=require("expo-clipboard");
 const {CoverArt,CoverPicker,PRESETS}=require("./personal-cover-ui");
 const {chooseCover,removeCover}=require("./collection-covers");
-const {COLORS,MOMENTS,newCollection,newEntry,newPart,songSections,exportCode}=require("./personal-collections");
+const {shareCode,compareIncoming,preparation}=require("./collection-exchange");
+const {COLORS,MOMENTS,newCollection,newEntry,newPart,songSections}=require("./personal-collections");
 const {transposeOne}=require("./chords");
 const {readingRows}=require("./personal-reader-core");
 const {CollectionCapoControl,CollectionSongMenu}=require("./music-readers-ui");
@@ -32,7 +33,7 @@ function input(value,setValue,placeholder,multiline=false){
 }
 const {updateCollection,updateComposition,reorderParts,changeOccurrenceVersion,hasVersionCustomizations}=require("./personal-store");
 const {optionLabel}=require("./song-versions-core");
-function PersonalCollectionsScreen({icons={},store,onChange,songs,versionsForSong=()=>[],renderScore,collectionScoreRows,onSelectSong,onSongOptions,onStudioPart,onStudioCollection,filterKind=null,onClearFilter=()=>{},registerBack,initialNav,onNavChange,showReaderCues=true,setShowReaderCues,renderNotationControl,onReadingChange,immersiveActive=false,onToggleFullscreen}){
+function PersonalCollectionsScreen({onPerform,icons={},store,onChange,songs,versionsForSong=()=>[],renderScore,collectionScoreRows,onSelectSong,onSongOptions,onStudioPart,onStudioCollection,filterKind=null,onClearFilter=()=>{},registerBack,initialNav,onNavChange,showReaderCues=true,setShowReaderCues,renderNotationControl,onReadingChange,immersiveActive=false,onToggleFullscreen}){
  const [folderId,setFolderId]=useState(initialNav?.folderId||null);
  const [entryId,setEntryId]=useState(initialNav?.entryId||null);
  const [view,setView]=useState(initialNav?.view||"home");
@@ -312,14 +313,15 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,versionsForSon
   }catch(e){Alert.alert("No se pudo pegar",e?.message||"Pega el mensaje manualmente.");}
  }
  function examineImport(){
-  try{setImportPreview(codePreview(shareInput,songs));}
+  try{setImportPreview({...codePreview(shareInput,songs),...compareIncoming(store,shareInput,songs)});}
   catch(e){setImportPreview(null);Alert.alert("Mensaje no reconocido",e.message);}
  }
- function completeImport(){
+ function completeImport(decision="auto"){
   try{
    // Se vuelve a validar el texto por si se modificó después de la vista previa.
    const inspected=codePreview(shareInput,songs);
-   const result=receivePersonal(store,shareInput,importTarget);
+   const result=receivePersonal(store,shareInput,importTarget,decision);
+   if(result.opened){openEntry(result.entry,result.folder);setImportPreview(null);setShareInput("");return;}
    commit(result.store,{notice:"Composición recibida y guardada"});
    setFolderId(result.folder.id);setEntryId(result.entry.id);
    setNameDraft(result.entry.title);setEditReturn("home");
@@ -342,24 +344,29 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,versionsForSon
     maxLength:19000,textAlignVertical:"top",autoCapitalize:"none",autoCorrect:false}),
    action("Revisar composición",examineImport,true,!shareInput.trim()),
    importPreview?h(View,{style:styles.importSummary},
-    label("LISTA PARA IMPORTAR",styles.eyebrow),
+    label(({open:"YA ESTÁ EN TU BIBLIOTECA",update:"NUEVA VERSIÓN",older:"VERSIÓN ANTERIOR",different:"VERSIONES DISTINTAS",edited:"TIENES CAMBIOS LOCALES"})[importPreview.action]||"LISTA PARA IMPORTAR",styles.eyebrow),
+    importPreview.entry.received?label("Versión "+importPreview.entry.received.revision,styles.meta):null,
+    ...importPreview.changes.map((text,i)=>h(Text,{key:i,style:styles.description},text)),
+    importPreview.action==="edited"?label("Conserva tus notas y ajustes guardando la nueva versión por separado.",styles.warning):null,
     label(importPreview.entry.title,styles.cardTitle),
     label("Tipo: "+kindName(importPreview.entry.kind)+" · "+
      importPreview.count+" "+(importPreview.count===1?"fragmento":"fragmentos"),styles.meta),
     label(importPreview.missingCount?
      "Hay "+importPreview.missingCount+" cantos pendientes de descargar. Podrás agregarlos más adelante.":
      "Todos los cantos de este mensaje están en tu biblioteca.",styles.description),
-    label("¿Dónde guardarla?",styles.inputLabel),
+    importPreview.action==="open"?action("Abrir la que ya tengo",()=>completeImport()):
+    importPreview.action==="update"?action("Actualizar mi "+kindName(importPreview.entry.kind),()=>completeImport("update")):null,
+    label(importPreview.match?"Carpeta para una copia independiente":"¿Dónde guardarla?",styles.inputLabel),
     h(View,{style:styles.wrap},
      chip("Recibidos",importTarget===null,()=>setImportTarget(null)),
      ...store.collections.map(c=>chip(c.name,importTarget===c.id,()=>setImportTarget(c.id)))),
-    action("Guardar en mi teléfono",completeImport),
+    action(importPreview.match?"Guardar otra copia":"Guardar en mi teléfono",()=>completeImport(importPreview.match?"copy":"auto"),!!importPreview.match),
     label("No se alterarán tus cantos originales ni la cuenta del administrador.",styles.meta)):null);
  }
  function shareView(){
   if(!folder||!entry)return homeView();
   let code="",shareError="";
-  try{code=exportCode(entry);}catch(error){shareError=error.message||"No se pudo preparar el código.";}
+  try{code=shareCode(entry);}catch(error){shareError=error.message||"No se pudo preparar el código.";}
   const shareMessage="🕊️ SHALOM · "+kindName(entry.kind)+"\n"+entry.title+
    "\n\n"+code+"\n\nPara guardarlo: abre SHALOM → Mis creaciones → Recibir composición → Pegar mensaje.";
   async function shareNative(){
@@ -378,7 +385,7 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,versionsForSon
   return h(View,{style:styles.container},
    action("← Volver",back,true),
    label("COMPARTIR",styles.eyebrow),
-   label("Enviar composición",styles.collectionTitle),
+   label("Enviar composición · Versión "+(entry.revision||1),styles.collectionTitle),
    label(entry.title,styles.cardTitle),
    label(entry.parts.length+" cantos · "+kindName(entry.kind),styles.meta),
    label("La otra persona podrá guardarla en su SHALOM, sin que ninguno de los dos tenga que iniciar sesión.",styles.description),
@@ -562,11 +569,21 @@ function PersonalCollectionsScreen({icons={},store,onChange,songs,versionsForSon
  function readingView(){
   if(!folder||!entry)return folderView();
   const rows=personalReadingRows;
+  const check=preparation(entry,songs);
+  function pin(){
+   const collections=store.collections.map(f=>({...f,entries:f.entries.map(e=>({...e,pinned:e===entry&&!entry.pinned}))}));
+   commit({...store,collections},{notice:entry.pinned?"Quitado de Inicio":"Fijado en Inicio"});
+  }
   const plan=require("./studio-collections").plan(rows.map(({part,song,resolved,scoreShift,selection})=>({songId:part.songId,title:song?.title,moment:part.moment,lyrics:resolved.lyrics,shift:scoreShift,capo:selection.chosen.position})),songs);
   return h(View,{style:styles.container},
    !immersiveActive?action("← Editar "+kindName(entry.kind),back,true):null,
    label(entry.title,immersiveActive?styles.cardTitle:styles.pageTitle),
-   !immersiveActive?label((entry.kind==="misa"?"Misa":entry.kind==="repertorio"?"Repertorio":"Popurrí")+" personal · "+entry.parts.length+" fragmentos · Sin internet",styles.description):null,
+   !immersiveActive?label((entry.kind==="misa"?"Misa":entry.kind==="repertorio"?"Repertorio":"Popurrí")+" personal · "+entry.parts.length+" fragmentos",styles.description):null,
+   !immersiveActive?h(View,{style:styles.editorStep},
+    label(check.ready?"✓ Lista sin conexión":"Revisa antes de salir",check.ready?styles.eyebrow:styles.warning),
+    ...check.issues.map((message,index)=>h(Text,{key:index,style:styles.warning},message)),
+    onPerform?action("Interpretar por instrumento",()=>onPerform(entry),false,!entry.parts.length):null,
+    action(entry.pinned?"Quitar de Inicio":"Fijar en Inicio",pin,true)):null,
    onToggleFullscreen?action(immersiveActive?"Salir de pantalla completa":"⛶ Pantalla completa",onToggleFullscreen,true):null,
    h(View,{style:styles.toneRow},
     action("T−",()=>setReaderShift(v=>Math.max(-11,v-1)),true,readerShift<=-11),

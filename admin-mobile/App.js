@@ -26,10 +26,14 @@ const {createUserManagement}=require("./src/user-management");
 const {createSessionScope}=require("./src/session-scope");
 const store=require("./src/store");
 const h=React.createElement;
-const auth=createAuth(fetch,SecureStore);
-const api=createApi(fetch,auth);
+const preview=require("./app.json").expo.android.package==="com.shalomcoroacordes.admin.preview";
+const practice=preview?require("./src/preview-catalog").createPreview(store):null;
+const auth=preview?practice.auth:createAuth(fetch,SecureStore);
+const api=preview?practice.api:createApi(fetch,auth);
+const {comparison}=require("./src/song-conflict");
+const SongConflict=require("./src/screens/SongConflict");
 const relationService=require("./src/song-relations").createSongRelations(api);
-const network=async()=>{const n=await NetInfo.fetch();return !!(n.isConnected&&n.isInternetReachable!==false);};
+const network=async()=>{if(preview)return true;const n=await NetInfo.fetch();return !!(n.isConnected&&n.isInternetReachable!==false);};
 const sync=createSync(api,auth,network);
 const studio=createStudioPersistence({api,store,network});
 const studioHistory=createStudioHistory({api,network});
@@ -45,6 +49,10 @@ function Login({onSuccess}){
    else{const s=await auth.signIn(email,pass);await onSuccess(s);}}
   catch(e){setMessage(e.message);}finally{setBusy(false);}
  }
+ if(preview)return h(View,{style:{flex:1,justifyContent:"center",padding:26,gap:18,backgroundColor:C.bg}},
+  txt("SHALOM   /   ADMIN  0.2.0",S.kicker),txt("Prueba el editor",S.title),
+  txt("Tres cantos, una misa y un cambio de tono por revisar. Trabaja sin cuenta y sin modificar el catálogo real.",S.subtitle),
+  button(busy?"Preparando…":"Entrar a la práctica",go,null,busy),!!message&&txt(message,S.error));
  return h(View,{style:{flex:1,justifyContent:"center",padding:26,gap:14,backgroundColor:C.bg}},
   txt("SHALOM  ·  ADMIN",S.kicker),
   txt("Administrar con paz.",S.title),
@@ -60,6 +68,7 @@ function Login({onSuccess}){
 }
 function Main(){
  const insets=useSafeAreaInsets();
+ const [unclassified,setUnclassified]=useState(false);
  const [session,setSession]=useState(null),[access,setAccess]=useState(null),[boot,setBoot]=useState(true);
  const [tab,setTab]=useState("Inicio"),[selectedType,setSelectedType]=useState("songs"),[form,setForm]=useState(null),[editing,setEditing]=useState(null);
  const [section,setSection]=useState("Datos"),[lists,setLists]=useState({}),[drafts,setDrafts]=useState([]),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
@@ -86,7 +95,7 @@ function Main(){
   if(editorCallbacks.current.owner!==id)return;
   await editorCallbacks.current.reloadDrafts();
   if(editorCallbacks.current.owner!==id)return;
-  setMessage(queue?"Guardado en cola; se publicará al recuperar internet y validar permisos.":"Borrador guardado solo en tu teléfono.");
+  setMessage(preview?(queue?"Aplicando en el catálogo de práctica…":"Borrador guardado en este teléfono."):queue?"Guardado en cola; se publicará al recuperar internet y validar permisos.":"Borrador guardado solo en tu teléfono.");
   if(queue&&await network()&&editorCallbacks.current.owner===id)await editorCallbacks.current.sendQueue();
  }});
  const editor=editorRef.current;
@@ -96,7 +105,7 @@ function Main(){
  }});
  const users=usersRef.current;
  function resetView(nextOwner=null){
-  editor.reset();users.reset(nextOwner);editorCallbacks.current.owner=null;studioContext.current=null;
+  editor.reset();setUnclassified(false);users.reset(nextOwner);editorCallbacks.current.owner=null;studioContext.current=null;
   setAccess(null);setLists({});setDrafts([]);setBusy(false);setMessage("");setOffline(false);
   setTab("Inicio");setSelectedType("songs");setSection("Datos");setSearch("");
   setForm(null);setEditing(null);setStudioPayload(null);setStudioStatus(null);
@@ -132,7 +141,7 @@ function Main(){
   let active=true;
   const unsub=NetInfo.addEventListener(state=>{
    if(!active||!isActive())return;
-   const on=!!(state.isConnected&&state.isInternetReachable!==false);
+   const on=preview||!!(state.isConnected&&state.isInternetReachable!==false);
    setOffline(!on);
    if(on){if(access?.authorized)sendQueue();else refresh();}
   });
@@ -161,7 +170,9 @@ function Main(){
   if(!isActive(token,id)||busy)return;
   try{const r=await sync.push(id);if(!isActive(token,id))return;
    await reloadDrafts(token,id);if(!isActive(token,id))return;
-   if(r?.sent){setMessage(r.sent+" publicación(es) sincronizadas");await reloadCatalog(id,token);}
+   if(r?.sent){setMessage(preview?"Cambios aplicados en la práctica":r.sent+" publicación(es) sincronizadas");await reloadCatalog(id,token);}
+   if(!isActive(token,id))return;
+   if(r?.conflicts)await reloadCatalog(id,token);
    if(!isActive(token,id))return;
    if(r?.failed||r?.conflicts)setMessage("Pendientes: "+r.failed+" errores, "+r.conflicts+" conflictos. Revisar.");
    if(r?.preserved)setMessage(value=>(value?value+" · ":"")+r.preserved+" borrador(es) cambiaron durante el envío; se conservó la versión actual.");
@@ -283,20 +294,31 @@ function Main(){
   return false;
  }
  useEffect(()=>{if(Platform.OS!=="android")return;const sub=BackHandler.addEventListener("hardwareBackPress",adminBack);return()=>sub.remove()},[session,boot,tab,section,form,search,overrideUser,showRoleEditor,selectedType]);
- function editorPanel(){return h(EditorScreen,{form,selectedType,section,update:editor.update,adminBack,setSection,lists,localId,editing,studioStatus,openStudio:()=>openStudio(false),openLyricCues:()=>openStudio(true),listStudioHistory,chooseStudioHistory,historyOwner:owner,editorSaving,saveDraft,access,offline,relationService});}
- function catalogPanel(type){return h(CatalogScreen,{type,lists,search,setSearch,begin,beginVersion,access,offline,confirmRemove});}
- async function transitionPending(d){if(!isActive())return;try{const changed=await store.transitionDraft(owner,d,d.status==="queued"?"draft":"queued",null);await reloadDrafts();if(isActive()&&!changed)setMessage("El borrador cambió. Revisa la versión actual.");}catch(e){if(isActive())Alert.alert("No se pudo actualizar",e.message);}}
+ function editorPanel(){return h(EditorScreen,{preview,form,selectedType,section,update:editor.update,adminBack,setSection,lists,localId,editing,studioStatus,openStudio:()=>openStudio(false),openLyricCues:()=>openStudio(true),listStudioHistory,chooseStudioHistory,historyOwner:owner,editorSaving,saveDraft,access,offline,relationService});}
+ function catalogPanel(type){
+  const filter=type==="songs"&&unclassified;
+  const data=filter?{...lists,songs:(lists.songs||[]).filter(s=>!s.category_id&&!lists.song_categories?.some(link=>link.song_id===s.id))}:lists;
+  return h(View,{style:{gap:10}},filter?button("Sin categoría · Ver todos",()=>setUnclassified(false),"secondary"):null,
+   h(CatalogScreen,{type,lists:data,search,setSearch,begin,beginVersion:preview?null:beginVersion,access,offline,confirmRemove}));
+ }
+ async function transitionPending(d){if(!isActive())return;try{
+  if(d.status==="conflict")throw Error("Compara los cambios antes de enviarlos.");
+  if(d.status!=="queued"&&d.type==="songs")require("./src/model").draftRecord("songs",d.body,{id:d.id,expected:d.expected_updated},true);
+  const changed=await store.transitionDraft(owner,d,d.status==="queued"?"draft":"queued",null);await reloadDrafts();if(isActive()&&!changed)setMessage("El borrador cambió. Revisa la versión actual.");}catch(e){if(isActive())Alert.alert("No se pudo actualizar",e.message);}}
  async function deletePending(d){if(!isActive())return;try{const removed=await store.completeDraft(owner,d);await reloadDrafts();if(isActive()&&!removed)setMessage("El borrador cambió. Se conservó la versión actual.");}catch(e){if(isActive())Alert.alert("No se pudo borrar",e.message);}}
  function openRepertoires(){setSelectedType("repertoires");setTab("Catálogo");}
- function pendingPanel(){return h(PendingScreen,{busy,offline,sendQueue:()=>sendQueue(),drafts,begin,onTransition:transitionPending,onDelete:deletePending});}
- function homePanel(){return h(HomeScreen,{lists,drafts,begin,onRepertoires:openRepertoires,busy,refresh,offline,session,access,logout});}
+ function pendingPanel(){return h(PendingScreen,{preview,renderComparison:d=>{
+  const review=comparison(d,lists);
+  return h(SongConflict,{key:JSON.stringify([d.touched,review?.revision]),draft:d,review,begin,refresh});
+ },busy,offline,sendQueue:()=>sendQueue(),drafts,begin,onTransition:transitionPending,onDelete:deletePending});}
+ function homePanel(){return h(HomeScreen,{preview,onPending:()=>setTab("Pendientes"),onUnclassified:()=>{setUnclassified(true);setSearch("");setTab("Cantos");},lists,drafts,begin,onRepertoires:openRepertoires,busy,refresh,offline,session,access,logout});}
  if(boot)return h(View,{style:{flex:1,backgroundColor:C.bg,justifyContent:"center",alignItems:"center"}},h(ActivityIndicator,{color:C.green}),txt("Preparando SHALOM Admin...",S.subtitle));
  if(!session)return h(SafeAreaView,{style:S.screen,edges:["top","bottom"]},h(Login,{onSuccess:hydrate}));
  return h(SafeAreaView,{style:S.screen,edges:["top"]},
   h(View,{style:{paddingHorizontal:18,paddingVertical:13,borderBottomColor:C.border,borderBottomWidth:1}},
-   h(View,{style:S.apart},h(View,null,txt("SHALOM  ·  ADMIN",S.brand),txt("Panel privado · minimalista",S.caption)),
-    h(Pressable,{onPress:refresh,disabled:busy},txt(offline?"SIN CONEXIÓN":"● CONECTADO",{color:offline?C.danger:C.green,fontSize:10,fontWeight:"800"})))),
-  h(ScrollView,{style:{flex:1},keyboardShouldPersistTaps:"handled",keyboardDismissMode:"on-drag",
+   h(View,{style:S.apart},h(View,null,txt("SHALOM  ·  ADMIN",S.brand),txt(preview?"Práctica · 0.2.0":"Panel privado",S.caption)),
+    h(Pressable,{onPress:refresh,disabled:busy},txt(preview?"● LOCAL":offline?"SIN CONEXIÓN":"● CONECTADO",{color:offline?C.danger:C.green,fontSize:10,fontWeight:"800"})))),
+  h(ScrollView,{key:tab,style:{flex:1},keyboardShouldPersistTaps:"handled",keyboardDismissMode:"on-drag",
     contentContainerStyle:[S.body,{paddingBottom:tab==="Editor"?Math.max(32,insets.bottom+24):24}]},
    !!message&&h(View,{style:S.warning},h(View,{style:{flex:1}},txt(message,S.note)),
     h(Pressable,{onPress:()=>setMessage(""),accessibilityRole:"button",accessibilityLabel:"Cerrar aviso",style:{paddingHorizontal:7,paddingVertical:5}},txt("✕",{fontSize:17,color:C.muted}))),

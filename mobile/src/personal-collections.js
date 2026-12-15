@@ -38,6 +38,10 @@ function entryFrom(input,forceId=false){
  if(!Array.isArray(input.parts)||input.parts.length>LIMIT_PARTS)
   throw new Error("Se permiten hasta 30 fragmentos por composición.");
  return {id:forceId?makeId():text(input.id,80)||makeId(),kind:input.kind,title,
+  ...(Number.isSafeInteger(input.revision)&&input.revision>0?{revision:input.revision}:{}),
+  ...(input.pinned===true?{pinned:true}:{}),
+  ...(/^[a-zA-Z0-9_-]{1,80}$/.test(input.received?.id||"")&&Number.isSafeInteger(input.received.revision)&&input.received.revision>0&&/^[0-9a-f]{8}$/.test(input.received.digest||"")?
+    {received:{id:input.received.id,revision:input.received.revision,digest:input.received.digest}}:{}),
   parts:input.parts.map(p=>partFrom(p,forceId))};
 }
 function collectionFrom(input){

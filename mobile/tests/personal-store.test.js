@@ -40,9 +40,9 @@ assert.doesNotMatch(screen,/StyleSheet\.create\(/);
 assert.match(styles,/return createStyles\(StyleSheet,/);
 assert.match(styles,/collectionGrid:/);
 assert.match(styles,/readerPart:/);
-const activeImport=screen.slice(screen.indexOf("function completeImport(){"),screen.indexOf("function receiveView(){"));
+const activeImport=screen.slice(screen.indexOf("function completeImport("),screen.indexOf("function receiveView(){"));
 assert.match(activeImport,/codePreview\(shareInput,songs\)/,"Revalidar el código antes de guardar");
-assert.match(activeImport,/receivePersonal\(store,shareInput,importTarget\)/,
+assert.match(activeImport,/receivePersonal\(store,shareInput,importTarget,decision\)/,
  "Reutiliza las mismas restricciones para importar una misa o popurrí");
 assert.match(activeImport,/commit\(result\.store,/,"Guardar el resultado del importador validado");
 assert.doesNotMatch(activeImport,/newCollection\(|store\.collections\.some\(/,

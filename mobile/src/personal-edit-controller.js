@@ -29,6 +29,12 @@ function createPersonalEditController({personalRef,profileRef,likedRef,setPerson
  const profile=createWriter({ref:profileRef,apply:setProfile,write,key:PROFILE_KEY,onError:failure("No se guardó el perfil","Revisa el almacenamiento privado del teléfono.")});
  const favorites=createWriter({ref:likedRef,apply:setLikedIds,write,key:FAVORITES_KEY,onError:failure("No se guardó Me gusta","Revisa el almacenamiento del teléfono."," No se modificó el catálogo.")});
  function savePersonal(next,options={}){
+  const known=new Map(personalRef.current.collections.flatMap(folder=>folder.entries.map(item=>[item.id,item])));
+  next={...next,collections:next.collections.map(folder=>({...folder,entries:folder.entries.map(entry=>{
+   const prior=known.get(entry.id);
+   if(!prior||prior===entry||(prior.title===entry.title&&JSON.stringify(prior.parts)===JSON.stringify(entry.parts)))return entry;
+   return {...entry,revision:(prior.revision||1)+1};
+  })}))};
   const previous=personal.save(next);
   if(!options.quiet){
    const old=totals(previous),current=totals(next);

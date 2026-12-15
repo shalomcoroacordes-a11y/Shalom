@@ -6,7 +6,7 @@ const {normalize,names}=require("./catalog");
 const {personalCounts,officialHighlights}=require("./home-spotlight");
 const {CoverArt}=require("./personal-cover-ui");
 const {repertoireType}=require("./repertoire-ui");
-function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error}){
+function HomeScreen({S,C,rehearsalCard,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,homeMatches,lastRead,model,profile,personal,likedIds,goTab,selectSong,selectMedley,selectRepertoire,manualSync,busy,copy,setSettingsOpen,progress,error}){
   const term=normalize(homeSearch.trim());
   const found=homeMatches;
   const recent=lastRead?.type==="song"?model.songs.find(song=>song.id===lastRead.id):null;
@@ -58,6 +58,7 @@ function HomeScreen({S,C,HOME_IMAGES,label,Btn,SongRow,homeSearch,setHomeSearch,
     ...found.map(song=>h(SongRow,{key:song.id,song,onPress:()=>selectSong(song)})),
     !found.length?label("No se encontraron cantos.",S.empty):null,
     h(Btn,{text:"Ver todos los resultados",secondary:true,onPress:()=>goTab("Canciones",{search:homeSearch})})):null,
+   !term?rehearsalCard:null,
    featured?h(View,{style:S.spotifyBlock},
     label("Hoy en SHALOM",S.spotifyHeading),
     h(MotionPressable,{style:S.homeRecentCard,onPress:()=>openOfficial(featured),

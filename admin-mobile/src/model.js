@@ -24,7 +24,7 @@ const OPTIONS={
 const TITLES={songs:"Cantos",artists:"Artistas",albums:"Álbumes",categories:"Categorías",medleys:"Popurrís",repertoires:"Repertorios y misas",contact_messages:"Solicitudes",home_recommendations:"Destacados",donation_settings:"Donaciones",site_content:"Contenido del sitio"};
 const ID_FIELDS={site_content:"content_key"};
 const slug=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-function baseRecord(table,form,id) {
+function baseRecord(table,form,id,partialSong=false) {
  if(!FIELDS[table])throw Error("Tipo de contenido no permitido");
  const out={};if(id)out[ID_FIELDS[table]||"id"]=id;
  for(const [key,,kind,required] of FIELDS[table]){
@@ -34,7 +34,7 @@ function baseRecord(table,form,id) {
   else if(kind==="json"){if(typeof value==="string"){try{value=JSON.parse(value|| (key==="content"?"{}":"[]"));}catch(_){throw Error("JSON inválido en "+key);}}value=value==null?(key==="content"?{}:[]):value;}
   else if(["categories","artists","links","capos","featured"].includes(kind))value=Array.isArray(value)?value:[];
   else value=table==="songs"&&key==="lyrics"?String(value??""):String(value??"").trim();
-  if(required && (!value||(typeof value==="string"&&!value.trim())|| (Array.isArray(value)&&!value.length)))throw Error("Falta el campo: "+key);
+  if(required && !partialSong && (!value||(typeof value==="string"&&!value.trim())|| (Array.isArray(value)&&!value.length)))throw Error("Falta el campo: "+key);
   if(kind==="url"&&value&&!/^https:\/\//i.test(value))throw Error("El enlace debe comenzar con https://");
   out[key]=value;
  }
@@ -96,7 +96,8 @@ function fromServer(table,raw,all){
  return out;
 }
 function draftRecord(selectedType,form,editing,queue=false){
-   const clean=baseRecord(selectedType,form,selectedType==="site_content"&&editing.id!=="new"?editing.id:null);
+   const partial=selectedType==="songs"&&!queue&&!!(String(form.title||"").trim()||String(form.lyrics||"").trim());
+   const clean=baseRecord(selectedType,form,selectedType==="site_content"&&editing.id!=="new"?editing.id:null,partial);
    if(selectedType!=="site_content")clean.id=editing.id;
    if(selectedType==="songs")clean.artist_id=clean.artist_id||null;
    if(selectedType==="albums")clean.artist_id=clean.artist_id||null;

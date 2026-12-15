@@ -13,7 +13,7 @@ assert.match(ui,/function editView\(/,"Flexible medley editor must remain intact
 assert.match(ui,/function readingView\(/,"Continuous reading mode must remain intact");
 assert.match(ui,/function receiveView\(/,"WhatsApp code import remains available");
 assert.match(ui,/action\("Revisar composición",examineImport/);
-assert.match(ui,/action\("Guardar en mi teléfono",completeImport/);
+assert.ok(ui.includes('"Guardar en mi teléfono",()=>completeImport(importPreview.match?"copy":"auto")'));
 assert.match(ui,/if\(view==="import"\)return receiveView\(\)/);
 assert.match(ui,/function showShare\(/,"WhatsApp code share remains available");
 assert.match(ui,/if\(view==="share"\)return shareView\(\)/);

@@ -1,0 +1,30 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {createPreview}=require("../src/preview-catalog");
+const {comparison,combine}=require("../src/song-conflict");
+const {initial,draftRecord}=require("../src/model");
+async function test(){
+ let disk=[],drafts=[];
+ const store={cacheList:async(o,k,list)=>{disk=list},cachedList:async()=>disk,listDrafts:async()=>drafts,upsertDraft:async(o,d)=>{drafts.push(d)}};
+ const {auth,api}=createPreview(store);
+ await auth.signIn();
+ const lists=disk[0].data;
+ assert.equal(lists.songs.length,3);assert.equal(lists.repertoires[0].items.length,3);
+ const d=drafts[0],c=comparison(d,lists);
+ assert.equal(d.status,"conflict");assert.match(c.current.lyrics,/\(C\)/);
+ assert.throws(()=>combine(d,c,{}),/Elige/);
+ const decisions=Object.fromEntries(c.changes.map(([k])=>[k,"local"]));
+ const choice=combine(d,c,decisions);
+ assert.equal(choice.body.tone,"D");assert.equal(choice.expected_updated,"rev2");
+ assert.equal(d.expected_updated,"rev1");assert.equal(lists.songs[0].tone,"C");
+ await assert.rejects(api.publish("songs",choice.body,d.expected_updated),e=>e.code==="CONFLICT");
+ await api.publish("songs",choice.body,choice.expected_updated);
+ assert.equal((await createPreview(store).api.find("songs",d.id)).tone,"D");
+ await assert.rejects(api.raw("unused","POST"),/locales/);
+ const part={...initial("songs"),lyrics:"Una nueva frase"};
+ assert.equal(draftRecord("songs",part,{id:"new"}).status,"draft");
+ assert.throws(()=>draftRecord("songs",part,{id:"new"},true),/Falta/);
+ const config=require("../app.config.js")({config:{android:{package:"com.shalomcoroacordes.admin.preview"}}});
+ assert.equal(config.version,"0.2.0");
+}
+test().then(()=>console.log("Admin demo, conflict choices, current revision and local persistence verified.")).catch(e=>{console.error(e);process.exitCode=1});

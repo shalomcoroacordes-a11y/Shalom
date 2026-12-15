@@ -56,8 +56,19 @@ function copyOfficial(store,official,kind,songs,folderId=null){
  created.folder.entries[created.folder.entries.length-1]=entry;
  return {...created,entry};
 }
-function receivePersonal(store,message,folderId=null){
- const imported=importCode(message);
+function receivePersonal(store,message,folderId=null,decision="auto"){
+ const review=require("./collection-exchange").compareIncoming(store,message);
+ const imported=review.entry;
+ if(decision!=="copy"&&review.action==="open")return {store,...review.match,opened:true};
+ if(decision==="update"){
+  if(review.action!=="update")throw Error("La versión local cambió. Vuelve a revisar el envío.");
+  const old=review.match.entry;
+  const entry={...imported,id:old.id,revision:(old.revision||1)+1,pinned:old.pinned};
+  const folder={...review.match.folder,entries:review.match.folder.entries.map(x=>x===old?entry:x)};
+  return {store:{...store,collections:store.collections.map(f=>f===review.match.folder?folder:f)},folder,entry};
+ }
+ if(decision!=="copy"&&review.action!=="add")throw Error("Compara los cambios antes de actualizar.");
+ if(decision==="copy")delete imported.received;
  const collections=store.collections.map(c=>({...c,entries:c.entries.slice()}));
  const folder=targetFolder(collections,folderId,"Recibidos");
  if(folder.entries.length>=100)throw new Error("Esta carpeta ya tiene demasiadas composiciones.");
